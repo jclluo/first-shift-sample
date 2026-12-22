@@ -1,0 +1,91 @@
+// Debug menu: time control, scenario jumps, cheats, live tuning, overlays, playtest metrics.
+import { ITEMS, BUILD, TECH, UPGRADES, ENEMY, ZONES, TUNE_DEF, LOOT_ITEMS } from './data.js';
+import { SCENARIOS } from './scenario.js';
+
+const $ = id => document.getElementById(id);
+const btn = (a, label, v = '', w = '') => `<button data-act="${a}" data-v="${v}" data-w="${w}">${label}</button>`;
+const CHEATS = { god: '无敌', air: '无限滤芯余量', ammo: '无限弹药', weight: '无视负重', speed: '高速移动', free: '免费建造与研究', anywhere: '任意位置建造', reveal: '驱散风雪' };
+const FIELDS = { '': '关闭', B: ENEMY.spitter.n + ' → 任意建筑', L: ENEMY.runner.n + ' → 物流', T: ENEMY.brute.n + ' → ' + BUILD.gun.n, P: '追踪 → 玩家', S: '围攻 → 信标' };
+const OVERLAYS = { range: '射程', hit: '拆除机状态与目标', zone: '区域边界', load: '传送带负载', id: '建筑编号与状态' };
+const avg = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
+
+export class Debug {
+  constructor(app, api) { this.app = app; this.api = api; this.open = false; this.el = $('dbg'); this.build(); }
+  toggle() { this.open = !this.open; this.el.hidden = !this.open; this.sync(); }
+  build() {
+    const chk = (group, k, label) => `<label><input type="checkbox" data-chk="${group}" data-k="${k}">${label}</label>`;
+    this.el.innerHTML = `<div class="row" style="justify-content:space-between"><b>Debug 菜单</b>${btn('debug', '关闭 ~')}</div>
+    <pre id="d_perf"></pre>
+    <details open><summary>时间</summary><div class="row">${btn('pause', '暂停 / 继续')}${btn('d_step', '单步 1 帧', 1)}${btn('d_step', '快进 10 秒', 600)}${btn('d_step', '快进 60 秒', 3600)}</div><div class="row" id="d_speed">${[0.25, 0.5, 1, 2, 4, 8].map(v => btn('d_speed', v + '×', v)).join('')}</div></details>
+    <details open><summary>场景跳转</summary><div class="row">${SCENARIOS.map((s, i) => btn('d_scn', s.n, i)).join('')}</div><div class="row">种子 <input type="number" id="d_seed" value="1337">${btn('d_scn', '用此种子重开', 0)}</div></details>
+    <details open><summary>玩家</summary><div class="row">${Object.keys(CHEATS).map(k => chk('cheat', k, CHEATS[k])).join('')}</div><div class="row">${btn('d_heal', '回满状态')}${btn('d_kill', '机身损毁')}${btn('d_alert', '警戒拉满')}${btn('d_calm', '警戒清零')}</div><div class="row">传送 ${btn('d_tp', '维修站', 0)}${[1, 2, 3].map(z => btn('d_tp', ZONES[z].n, z)).join('')}</div><div class="dim">菜单打开时，Alt + 左键可传送到任意位置。</div></details>
+    <details><summary>物资</summary><div class="row">${btn('d_pack', '基础物资包', 'basic')}${btn('d_pack', '稀有物资包', 'rare')}${btn('d_pack', ITEMS.relay_kit.n + ' +1', 'kit')}${btn('d_pack', ITEMS.purifier.n + ' +1', 'pur')}${btn('d_pack', '清空库存', 'clear')}</div><div class="row"><select id="d_item">${Object.keys(ITEMS).map(k => `<option value="${k}">${ITEMS[k].n}</option>`).join('')}</select><input type="number" id="d_n" value="50">${btn('d_give', '给予')}</div></details>
+    <details><summary>科技与区域</summary><div class="row">${btn('d_tech', '解锁全部科技', 'all')}${btn('d_tech', '重置科技', 'none')}${btn('d_tech', '装备满级', 'up')}</div><div class="row">接管 ${[1, 2].map(z => btn('d_claim', ZONES[z].n, z)).join('')}</div><div class="row">失守 ${[1, 2].map(z => btn('d_relapse', ZONES[z].n, z)).join('')}</div><div class="row">${btn('d_stab', '已接管区域立即稳固')}${btn('d_crates', '刷新箱子')}${btn('d_rebuild', '重建全部损毁设施')}</div></details>
+    <details open><summary>拆除机</summary><div class="row">${chk('cheat', 'noWaves', '禁用波次')}${chk('cheat', 'freeze', '冻结 AI')}</div><div class="row">${btn('d_wave', '立即来下一波')}<input type="number" id="d_wn" value="10" min="1">${btn('d_waveN', '来第 N 波')}${btn('d_killall', '清除全部')}</div><div class="row"><select id="d_ek">${Object.keys(ENEMY).map(k => `<option value="${k}">${ENEMY[k].n}</option>`).join('')}</select>× <input type="number" id="d_en" value="5" min="1" max="60">${btn('d_spawn', '点地图生成')}</div></details>
+    <details><summary>平衡参数（实时生效）</summary><div class="sl">${Object.keys(TUNE_DEF).map(k => { const [, a, b, st, n] = TUNE_DEF[k]; return `<span>${n}</span><input type="range" data-tune="${k}" min="${a}" max="${b}" step="${st}"><span class="num" data-tv="${k}"></span>`; }).join('')}</div><div class="row">${btn('d_treset', '恢复默认')}${btn('d_tout', '导出 JSON')}${btn('d_tin', '从文本框导入')}</div></details>
+    <details><summary>可视化</summary><div class="row">拆除机流场 <select id="d_field">${Object.keys(FIELDS).map(k => `<option value="${k}">${FIELDS[k]}</option>`).join('')}</select></div><div class="row">${Object.keys(OVERLAYS).map(k => chk('over', k, OVERLAYS[k])).join('')}</div></details>
+    <details open><summary>试玩指标</summary><pre id="d_met"></pre><div class="row">${btn('d_mout', '导出 JSON')}</div></details>
+    <details><summary>存档</summary><div class="row">${btn('d_save', '保存')}${btn('d_load', '读取')}${btn('d_sout', '导出到文本框')}${btn('d_sin', '从文本框导入')}</div></details>
+    <textarea id="d_text" placeholder="导出与导入的 JSON 会出现在这里" spellcheck="false"></textarea>`;
+    this.el.addEventListener('input', e => {
+      const d = e.target.dataset, s = this.app.sim;
+      if (d.tune) { s.tune[d.tune] = +e.target.value; this.syncTune(d.tune); if (d.tune === 'waveInterval') s.wave.next = Math.min(s.wave.next, s.tune.waveInterval); }
+      else if (d.chk) (d.chk === 'cheat' ? s.cheat : this.app.over)[d.k] = e.target.checked;
+      else if (e.target.id === 'd_field') this.app.over.field = e.target.value;
+    });
+    // Release focus so movement keys keep working after a control is used.
+    this.el.addEventListener('change', e => { if (e.target.type !== 'number' && e.target.tagName !== 'TEXTAREA') e.target.blur(); });
+  }
+  syncTune(k) { const v = this.app.sim.tune[k]; this.el.querySelector(`[data-tv="${k}"]`).textContent = +v.toFixed(2); const i = this.el.querySelector(`[data-tune="${k}"]`); if (+i.value !== v) i.value = v; }
+  sync() {
+    const s = this.app.sim; if (!s) return;
+    for (const k in TUNE_DEF) this.syncTune(k);
+    for (const c of this.el.querySelectorAll('[data-chk]')) c.checked = !!(c.dataset.chk === 'cheat' ? s.cheat : this.app.over)[c.dataset.k];
+    for (const b of this.el.querySelectorAll('#d_speed button')) b.classList.toggle('on', +b.dataset.v === this.app.speed && !this.app.paused);
+    $('d_seed').value = s.seed;
+  }
+  report() {
+    const s = this.app.sim, m = s.metrics, ok = m.raids.filter(r => !r.died), man = LOOT_ITEMS.reduce((n, k) => n + (s.stats.manual[k] || 0), 0);
+    return { seed: s.seed, minutes: +(s.t / 60).toFixed(1), raids: m.raids.length, raidsSurvived: ok.length, avgRaidSeconds: avg(m.raids.map(r => r.dur)), avgLootWeight: avg(ok.map(r => r.value)), gapBetweenRaidsSeconds: m.gaps, avgGapSeconds: avg(m.gaps), deaths: m.deaths, idleSeconds: m.idle, manualLoot: man, autoLoot: s.lootAuto(), waves: s.wave.n, lostBuildings: s.stats.lostBuildings, timeline: m.timeline, raidLog: m.raids, tune: s.tune };
+  }
+  tick() {
+    if (!this.open) return;
+    const s = this.app.sim, v = this.app.view, r = this.report(), n = s.countBuildings(() => true), aw = s.enemies.filter(e => e.mode !== 'sleep').length;
+    this.api.setHTML($('d_perf'), `FPS ${Math.round(v.fps)} · 模拟 ${v.ms.toFixed(2)} ms/步 · ${this.app.speed}×${this.app.paused ? ' 暂停' : ''}\n建筑 ${n} · 拆除机 ${aw}/${s.enemies.length} · 子弹 ${s.bullets.length}\n坐标 ${s.player.x.toFixed(1)}, ${s.player.y.toFixed(1)} · 时间 ${(s.t / 60).toFixed(1)} 分\n下一波预算 ${s.waveBudget(s.wave.n + 1).toFixed(1)} · 热度 ${s.heat.toFixed(1)}`);
+    this.api.setHTML($('d_met'), `① 回来后会不会立刻再出去\n   出击 ${r.raids} 次，生还 ${r.raidsSurvived}，平均 ${r.avgRaidSeconds} 秒\n   两趟间隔平均 ${r.avgGapSeconds} 秒\n② 有没有事可做\n   无操作累计 ${r.idleSeconds} 秒（${s.t ? Math.round(r.idleSeconds / s.t * 100) : 0}%）\n③ 搜刮自动化后还想不想玩\n   手动 ${r.manualLoot} · 自动 ${r.autoLoot}\n死亡 ${r.deaths} · 损失建筑 ${r.lostBuildings}`);
+  }
+  out(o) { const t = $('d_text'); t.value = typeof o === 'string' ? o : JSON.stringify(o, null, 1); t.focus(); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => this.api.flash('已写入文本框并复制', 'good'), () => this.api.flash('已写入文本框', 'good')); else this.api.flash('已写入文本框', 'good'); }
+  act(a, v) {
+    const app = this.app, s = app.sim, p = s.player, api = this.api, give = o => { for (const k in o) s.stock[k] = Math.min(2000, (s.stock[k] || 0) + o[k]); };
+    switch (a) {
+      case 'd_step': api.stepOnce(+v); break;
+      case 'd_speed': app.speed = +v; app.paused = false; this.sync(); break;
+      case 'd_scn': api.startScenario(+v, (+$('d_seed').value >>> 0) || 1337); break;
+      case 'd_heal': p.hp = s.maxHp(); p.air = s.maxAir(); p.ammo = 8; p.filter = 3; p.mag = 24; break;
+      case 'd_kill': { const g = s.cheat.god; s.cheat.god = false; s.hurtPlayer(1e6, true); s.cheat.god = g; break; }
+      case 'd_alert': s.addAlert(1000); if (s.clean(p.x, p.y)) api.flash('警戒只在封冬区内生效', 'info'); break;
+      case 'd_calm': p.alert = 0; p.alertStage = 0; break;
+      case 'd_tp': if (p.dead) break; if (+v) { p.x = s.Z[v].pad[0] - 1.5; p.y = s.Z[v].pad[1] + 1; } else { p.x = 19.5; p.y = 38; } app.cam.x = p.x; app.cam.y = p.y; break;
+      case 'd_pack': if (v === 'basic') give({ iron: 500, copper: 300, coal: 100, ammo: 100, filter: 30, circuit: 60 }); else if (v === 'rare') give({ core: 20, data: 40, scrap: 60, alloy: 60, catalyst: 40, ap: 40 }); else if (v === 'kit') give({ relay_kit: 1 }); else if (v === 'pur') give({ purifier: 1 }); else s.stock = {}; break;
+      case 'd_give': give({ [$('d_item').value]: +$('d_n').value || 0 }); break;
+      case 'd_tech': if (v === 'all') for (const k in TECH) s.tech[k] = true; else if (v === 'none') s.tech = {}; else for (const k in UPGRADES) s.up[k] = UPGRADES[k].max; break;
+      case 'd_claim': if (!s.zones[v].claimed) s.claim(+v); break;
+      case 'd_relapse': { const b = s.zones[v].claimed && s.at(...s.Z[v].pad); if (b) s.hurtBuilding(b, 1e6); break; }
+      case 'd_stab': for (const z of s.zones) if (z.claimed) z.stab = 100; break;
+      case 'd_crates': for (let z = 1; z < 4; z++) if (!s.zones[z].claimed) { s.populate(z, false); s.populate(z, false); } break;
+      case 'd_rebuild': { const f = s.cheat.free; s.cheat.free = true; for (const g of [...s.ghosts]) s.cmdBuild(g.type, g.x, g.y, g.dir, g); s.cheat.free = f; break; }
+      case 'd_wave': s.fireWave(); break;
+      case 'd_waveN': s.wave.n = Math.max(0, (+$('d_wn').value || 1) - 1); s.fireWave(); break;
+      case 'd_killall': for (const e of s.enemies) if (e.mode !== 'sleep') e.hp = 0; s.enemies = s.enemies.filter(e => e.hp > 0); s.wave.queue = []; break;
+      case 'd_spawn': app.spawnK = $('d_ek').value; app.spawnN = Math.max(1, Math.min(60, +$('d_en').value || 1)); app.tool = null; api.setTool('spawn'); api.flash('左键点地图生成，右键结束', 'info'); break;
+      case 'd_treset': for (const k in TUNE_DEF) s.tune[k] = TUNE_DEF[k][0]; this.sync(); break;
+      case 'd_tout': this.out(s.tune); break;
+      case 'd_tin': try { const o = JSON.parse($('d_text').value); for (const k in TUNE_DEF) if (Number.isFinite(o[k])) s.tune[k] = o[k]; this.sync(); api.flash('参数已导入', 'good'); } catch { api.flash('JSON 无法解析', 'bad'); } break;
+      case 'd_mout': this.out(this.report()); break;
+      case 'd_save': api.flash(api.save() ? '已保存' : '浏览器拒绝了本地存储', 'info'); break;
+      case 'd_load': if (!api.loadSave()) api.flash('没有可用存档', 'bad'); break;
+      case 'd_sout': this.out(s.serialize()); break;
+      case 'd_sin': if (!api.loadSave($('d_text').value)) api.flash('存档无法解析', 'bad'); break;
+    }
+  }
+}

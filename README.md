@@ -1,6 +1,6 @@
 # 春班 · FIRST SHIFT
 
-![春班封面 · A maintenance robot clocks in at the station](docs/cover.jpg)
+![春班 · SHIFT-01 站在维修站外，望向风雪中驶来的破冰列车](docs/cover.jpg)
 
 **[在线试玩 · Play First Shift](https://jclluo.github.io/first-shift-sample/)** · v0.4.2 · 桌面单人试玩版 · Desktop, keyboard and mouse · 简体中文
 

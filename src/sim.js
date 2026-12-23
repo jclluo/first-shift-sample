@@ -3,7 +3,7 @@
 // authoritative multiplayer server. this.player and this.in belong to the acting player, see as(); outside
 // of it that is the first one. The construction drones still follow the first player only.
 import { DEV } from './flags.js';
-import { MAP_W, MAP_H, DX, DY, ITEMS, LOOT_ITEMS, RECIPES, BUILD, TECH, UPGRADES, ENEMY, ZONES, NODES, ORE_ITEM, PATCHES, GATES, TUNE_DEF, OBJECTIVES, YARD, SCENERY, SQUAD, RETUNED, ARMS, GAIT } from './data.js';
+import { MAP_W, MAP_H, DX, DY, ITEMS, LOOT_ITEMS, RECIPES, BUILD, TECH, UPGRADES, ENEMY, ZONES, NODES, ORE_ITEM, PATCHES, GATES, TUNE_DEF, OBJECTIVES, YARD, SCENERY, SQUAD, RETUNED, ARMS, GAIT, DETOUR } from './data.js';
 import { COPY } from './copy.js';
 import { crewMethods } from './crew.js';
 import { helperMethods, newHelper } from './helper.js';
@@ -15,6 +15,9 @@ const GAP = 0.4;            // minimum spacing between items on a belt tile
 const INF = 1e9;
 const STOCK_CAP = 2000;
 const MAX_ENEMIES = 180;    // for one player, more with the size of the shift
+const FOE_R = 0.2;          // half width of a hostile machine against rock and buildings
+const GOALS = 24;           // flow fields to single points kept at a time, see goalField
+const WRECK = 2;            // seconds after a blow against a building during which a machine counts as tearing it down
 const SMELTS = ['iron', 'copper', 'alloy'];
 const idx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
@@ -92,6 +95,7 @@ export class Sim {
     this.players = [newRig(19.5, 38)]; this.players[0].filter = 3; this.stock.filter -= 3; // the shift starts with fresh spares in the rig
     this.inputs = [newInput()];
     this.helper = newHelper(); // escort lamp, see helper.js
+    this.owe = 0;        // fraction of a machine left over from the last group, see thin
     this._dirty = true;
     this.genMap();
     for (let z = 1; z <= 3; z++) this.populate(z, true);
@@ -117,6 +121,8 @@ export class Sim {
     return base+(value>base && this.rand()<value-base?1:0);
   }
   crowd(n) { return Math.round(n * SQUAD[this.squad].foes); }
+  // Size of a group after the share of machines that stay away. The remainder carries over, so small groups count as well.
+  thin(n) { const v = n * this.tune.foeCount + this.owe, k = Math.floor(v + 1e-9); this.owe = Math.max(0, v - k); return k; }
 
   // ---------- utility ----------
   zoneOf(x, y) { return zoneAt(Math.floor(x), Math.floor(y)); }
@@ -237,7 +243,8 @@ export class Sim {
       this.crates.push({ id: this.nextId++, x: s.x, y: s.y, z, safe });
       if (this.rand() < (safe ? 0.95 : 0.5)) {
         const n = this.crowd(this.ri(1, 2) + (safe ? 1 : 0) + (z === 3 ? 1 : 0));
-        for (let k = 0; k < n; k++) this.spawnEnemy(this.rand() < (z === 1 ? 0.2 : 0.45) ? 'spitter' : 'runner', s.x + this.rand() * 3 - 1.5, s.y + this.rand() * 3 - 1.5, 'sleep');
+        const keep = this.thin(n); // the ones left out still draw their numbers, so a seed keeps its layout
+        for (let k = 0; k < n; k++) this.spawnEnemy(this.rand() < (z === 1 ? 0.2 : 0.45) ? 'spitter' : 'runner', s.x + this.rand() * 3 - 1.5, s.y + this.rand() * 3 - 1.5, 'sleep', k >= keep);
       }
     }
     if (!first) return;
@@ -296,21 +303,21 @@ export class Sim {
     else if (type === 'generator') { b.coal = 0; b.fuel = 0; }
     else if (type === 'salvager') { b.node = this.N.findIndex(n => n.x === x && n.y === y); b.prog = 0; b.on = 0; b.cd = 0; }
     else if (type === 'gun') { b.nr = 2 * ARMS.box; b.ar = 0; b.cd = 0; b.tg = 0; b.ang = dir * Math.PI / 2; b.scan = 0; }
-    else if (type === 'arc') { b.cd = 0; }
+    else if (type === 'arc') { b.cd = 0; b.tg = 0; }
     else if (type === 'repair') { b.cd = 0; }
     else if (type === 'drone') { b.buf = {}; b.cnt = 0; b.wait = 0; b.dr = [{ s: 0, p: 0, cargo: null }, { s: 0, p: 0, cargo: null }]; }
     if (extra) Object.assign(b, extra);
     this.buildings.set(b.id, b);
     for (let j = 0; j < D.size; j++) for (let i = 0; i < D.size; i++) this.grid[idx(x + i, y + j)] = b.id;
     if (type === 'hq') this.hqId = b.id;
-    this._dirty = true;
+    this._dirty = true; this._wade = null;
     return b;
   }
   del(b) {
     const s = BUILD[b.type].size;
     for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (this.grid[idx(b.x + i, b.y + j)] === b.id) this.grid[idx(b.x + i, b.y + j)] = 0;
     this.buildings.delete(b.id);
-    this._dirty = true;
+    this._dirty = true; this._wade = null;
   }
   hq() { return this.buildings.get(this.hqId); }
   oreUnder(x, y) {
@@ -562,7 +569,8 @@ export class Sim {
 
   // ---------- belt routing ----------
   // Dijkstra over (cell, direction). Existing belts may be crossed at a right angle or followed along their own direction.
-  route(x0, y0, x1, y1) {
+  // avoid: cells the path must not use, as a set of map indices.
+  route(x0, y0, x1, y1, avoid) {
     if (!inMap(x0, y0) || !inMap(x1, y1)) return null;
     if (x0 === x1 && y0 === y1) return [[x0, y0]];
     const sb = this.look(x0, y0), eb = this.look(x1, y1), N = MAP_W * MAP_H;
@@ -571,7 +579,7 @@ export class Sim {
     const legal = (x, y) => {
       const k = idx(x, y); if (block[k]) return block[k] - 1;
       let r = 0; const b = this.look(x, y);
-      if (this.isRock(x, y) || this.truckAt(x, y) || (!this.cheat.anywhere && !this.clean(x, y))) r = 1;
+      if (this.isRock(x, y) || this.truckAt(x, y) || (!this.cheat.anywhere && !this.clean(x, y)) || (avoid && avoid.has(k))) r = 1;
       else if (own(b, sb) || own(b, eb)) r = 0;
       else if (b) r = isBelt(b) ? 2 : b.type === 'junction' ? 3 : 1;
       else if (this.N.some(n => x >= n.x && y >= n.y && x < n.x + 2 && y < n.y + 2) || this.crates.some(c => Math.floor(c.x) === x && Math.floor(c.y) === y)) r = 1;
@@ -605,6 +613,35 @@ export class Sim {
     if (goal < 0) return null;
     const out = []; for (let s = goal; s >= 0; s = prev[s]) out.push([(s >> 2) % MAP_W, ((s >> 2) / MAP_W) | 0]);
     return out.reverse();
+  }
+  // A path through fixed corners in the given order, or null. Corners need free ground; the two ends may lie on belts and
+  // machines as in route. No cell is used twice. Repeated points in a row count once.
+  routeVia(points) {
+    if (!Array.isArray(points) || !points.length || points.some(p => !Array.isArray(p) || !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || !inMap(p[0], p[1]))) return null;
+    const P = points.filter((p, i) => !i || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]).map(p => [p[0], p[1]]), n = P.length - 1;
+    if (n < 2) return this.route(...P[0], ...P[n]);
+    const cells = P.map(p => idx(...p)); if (new Set(cells).size <= n) return null;
+    for (let i = 1; i < n; i++) if (this.look(...P[i]) || !this.openCell(...P[i])) return null;
+    // Legs laid first may cut off later ones, so a second attempt starts from the other end.
+    const forth = Array.from({ length: n }, (_, i) => i);
+    for (const order of [forth, [...forth].reverse()]) {
+      const legs = [], used = new Set(cells); let whole = true;
+      for (const i of order) {
+        used.delete(cells[i]); used.delete(cells[i + 1]);
+        const leg = this.route(...P[i], ...P[i + 1], used); if (!leg) { whole = false; break; }
+        legs[i] = leg; for (const c of leg) used.add(idx(...c));
+      }
+      if (!whole) continue;
+      const out = legs.flatMap((leg, i) => i ? leg.slice(1) : leg); if (new Set(out.map(c => idx(...c))).size === out.length) return out;
+    }
+    return null;
+  }
+  // Ground a belt may use, apart from what is built or planned there.
+  openCell(x, y) {
+    if (this.isRock(x, y) || this.truckAt(x, y) || (!this.cheat.anywhere && !this.clean(x, y))) return false;
+    if (this.N.some(n => x >= n.x && y >= n.y && x < n.x + 2 && y < n.y + 2) || this.crates.some(c => Math.floor(c.x) === x && Math.floor(c.y) === y)) return false;
+    for (let z = 1; z < 4; z++) { const [px, py] = this.Z[z].pad; if (x >= px && x < px + 2 && y >= py && y < py + 2) return false; }
+    return true;
   }
   // Turns a path into build steps, inserting junctions at crossings and a router when branching off a live belt.
   planBelt(path, type, dir0 = 0) {
@@ -772,7 +809,7 @@ export class Sim {
   }
   updBuilding(b, dt) {
     const D = BUILD[b.type];
-    if (!this.active(b)) { b.st = 'inert'; b.want = false; return; }
+    if (!this.active(b)) { b.st = 'inert'; b.want = false; if (b.tg) b.tg = 0; return; }
     if (b.st === 'inert') b.st = 'ok';
     if (b.hp < D.hp) {
       if (this.zones[b.zone].stab >= 100) b.hp = Math.min(D.hp, b.hp + (b.zone === 0 ? 2 : 4) * dt); // everything beyond this trickle is up to the drones and repair towers
@@ -954,9 +991,13 @@ export class Sim {
   mid(b) { const s = BUILD[b.type].size / 2; return [b.x + s, b.y + s]; }
   nearestFoe(x, y, R, fan) {
     let best = null, bd = R;
-    for (const e of this.enemies) { if (e.mode === 'sleep') continue; const d = Math.hypot(e.x - x, e.y - y) - ENEMY[e.k].r; if (d < bd && (!fan || this.inFan(fan, e.x, e.y, ENEMY[e.k].r))) { bd = d; best = e; } }
+    for (const e of this.enemies) { if (e.mode === 'sleep' || e.hp <= 0) continue; const d = Math.hypot(e.x - x, e.y - y) - ENEMY[e.k].r; if (d < bd && (!fan || this.inFan(fan, e.x, e.y, ENEMY[e.k].r))) { bd = d; best = e; } }
     return best;
   }
+  // Awake machines inside a fan that are still in one piece.
+  foesIn(fan) { return this.enemies.filter(e => e.mode !== 'sleep' && e.hp > 0 && this.inFan(fan, e.x, e.y, ENEMY[e.k].r)); }
+  // How much a machine gun wants a target: rounds that suit its armour first, then whatever is tearing down a building.
+  worth(e, ap) { const a = ENEMY[e.k].armor; return ((ap ? a > 0 : a < 4.5) ? 2 : 0) + (this.wrecking(e) ? 1 : 0); }
   updGun(b, dt) {
     b.cd -= dt; b.scan -= dt;
     if (b.nr <= 40 || b.ar <= 40) {
@@ -968,28 +1009,42 @@ export class Sim {
       const p = b.nr + b.ar <= 0 && this.players.find(q => !q.dead && q.ammo >= ARMS.box * 2 && Math.hypot(b.x + 0.5 - q.x, b.y + 0.5 - q.y) < 2.4);
       if (p) { p.ammo -= ARMS.box; b.nr += ARMS.box; this.float(b.x + 0.5, b.y, '装弹', '#ffd84a'); }
     }
-    if (b.nr + b.ar <= 0) { b.st = 'noin'; b.miss = 'ammo'; return; }
+    if (b.nr + b.ar <= 0) { b.st = 'noin'; b.miss = 'ammo'; b.tg = 0; return; }
     b.st = 'ok';
     if (b.cd > 0) return;
-    // A turret only sees and hits what stands in its own fan.
-    const fan = this.fanOf(b); let e = b.tg && this.enemies.find(q => q.id === b.tg);
-    if (!e || b.scan <= 0 || !this.inFan(fan, e.x, e.y, ENEMY[e.k].r)) { e = b.scan <= 0 ? this.nearestFoe(fan.x, fan.y, fan.r, fan) : null; if (b.scan <= 0) b.scan = 0.15; b.tg = e ? e.id : 0; }
+    // A turret only sees and hits what stands in its own fan. It stays on a target until that is down, out of the fan or
+    // clearly less urgent than another one.
+    const fan = this.fanOf(b), held = b.tg && this.enemies.find(q => q.id === b.tg); let e = held && held.hp > 0 && this.inFan(fan, held.x, held.y, ENEMY[held.k].r) ? held : null;
+    if (b.scan <= 0 || b.tg && !e) {
+      b.scan = 0.15; let top = e ? this.worth(e, b.ar > 0) : -1, bd = -Infinity; // an equal one never replaces the target it has
+      for (const q of this.foesIn(fan)) { const w = this.worth(q, b.ar > 0), d = Math.hypot(q.x - fan.x, q.y - fan.y) - ENEMY[q.k].r; if (w > top || w === top && d < bd) { top = w; bd = d; e = q; } }
+    }
+    b.tg = e ? e.id : 0;
     if (!e) { if (b.scan <= 0.05) b.ang = fan.a; return; }
     b.ang = Math.atan2(e.y - b.y - 0.5, e.x - b.x - 0.5); b.cd = 0.2;
     this.cueAt('turret', b.x, b.y); const ap = b.ar > 0; if (ap) b.ar--; else b.nr--;
     this.fx.push({ k: 'line', x: b.x + 0.5, y: b.y + 0.5, x2: e.x, y2: e.y, c: ap ? '#ff8a3c' : '#ffe27a', t: 0.06 });
     this.hurtEnemy(e, (ap ? 20 : 9) * this.tune.turretDmg, ap ? 12 : 0);
   }
+  // The machines one discharge starting at e runs through, in order.
+  arcChain(e, foes) {
+    const out = [e]; let cur = e;
+    while (out.length < 4) { let n = null, bd = 3.5; for (const q of foes) { if (out.includes(q)) continue; const d = Math.hypot(q.x - cur.x, q.y - cur.y); if (d < bd) { bd = d; n = q; } } if (!n) break; out.push(n); cur = n; }
+    return out;
+  }
   updArc(b, dt, sat) {
-    b.cd -= dt * sat; const fan = this.fanOf(b), e = this.nearestFoe(fan.x, fan.y, fan.r, fan);
-    b.want = !!e; b.st = sat < 0.3 ? 'nopower' : 'ok';
-    if (!e || b.cd > 0 || sat < 0.2) return;
-    b.cd = 0.8; let x = b.x + 0.5, y = b.y + 0.5, cur = e; const hit = new Set();
-    for (let i = 0; i < 4 && cur; i++) {
-      hit.add(cur.id); this.fx.push({ k: 'line', x, y, x2: cur.x, y2: cur.y, c: '#9fe8ff', t: 0.12, w: 3 });
-      x = cur.x; y = cur.y; this.hurtEnemy(cur, 34 * this.tune.turretDmg, 99);
-      cur = null; let bd = 3.5; for (const q of this.enemies) { if (hit.has(q.id) || q.hp <= 0 || q.mode === 'sleep') continue; const d = Math.hypot(q.x - x, q.y - y); if (d < bd && this.inFan(fan, q.x, q.y, ENEMY[q.k].r)) { bd = d; cur = q; } }
+    b.cd -= dt * sat; const fan = this.fanOf(b), foes = this.foesIn(fan);
+    b.want = foes.length > 0; b.st = sat < 0.3 ? 'nopower' : 'ok';
+    if (!foes.length || sat < 0.2) { b.tg = 0; return; }
+    if (b.cd > 0) { if (!foes.some(e => e.id === b.tg)) b.tg = 0; return; }
+    // Starts where it reaches the most machines, then the most of those tearing down buildings, then close by.
+    let hit = null, top = null;
+    for (const e of foes) {
+      const c = this.arcChain(e, foes), v = [c.length, c.filter(q => this.wrecking(q)).length, -Math.hypot(e.x - fan.x, e.y - fan.y)], i = top ? v.findIndex((k, j) => k !== top[j]) : 0;
+      if (!top || i >= 0 && v[i] > top[i]) { top = v; hit = c; }
     }
+    b.cd = 0.8; b.tg = hit[0].id; let x = b.x + 0.5, y = b.y + 0.5;
+    for (const q of hit) { this.fx.push({ k: 'line', x, y, x2: q.x, y2: q.y, c: '#9fe8ff', t: 0.12, w: 3 }); x = q.x; y = q.y; this.hurtEnemy(q, 34 * this.tune.turretDmg, 99); }
   }
   updRepair(b, dt, sat) {
     const [cx, cy] = this.mid(b), R = BUILD.repair.range; b.want = false;
@@ -1154,23 +1209,40 @@ export class Sim {
     }
     e.inspection=0; e.mode='hunt'; this.remember(e,e.x,e.y,false);
   }
+  // Straight towards a point, sliding along whatever is in the way.
   approach(e,x,y,step) {
     const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);
     if(d<.08)return;
-    const a=Math.atan2(dy,dx),m=Math.min(step,d);
+    const a=Math.atan2(dy,dx),m=Math.min(step,d); e._want=(e._want||0)+m;
     for(const off of [0,.8,-.8,1.42,-1.42]){
       const ux=Math.cos(a+off),uy=Math.sin(a+off);
-      if(!this.bodyHit(e.x+ux*.26,e.y+uy*.26,.2)){
-        this.moveBody(e,m*ux,m*uy,.2);return;
+      if(!this.foeHit(e.x+ux*.26,e.y+uy*.26)){
+        this.moveFoe(e,m*ux,m*uy);return;
       }
     }
   }
+  // Walks to a point: straight on while nothing is in between, otherwise along a flow field. Breaks whatever the way leads through.
+  chase(e,x,y,step) {
+    const f=this.openWay(e.x,e.y,x,y)?null:this.goalField(x,y), here=f?f.d[idx(Math.floor(e.x),Math.floor(e.y))]:0;
+    if(!here||here>=INF){this.approach(e,x,y,step);return;}
+    const b=this.follow(e,f,step); if(b)this.bite(e,b);
+  }
+  // A blow against the building right in front.
+  bite(e,b) {
+    e.tg=b.id; if(e.cd>0)return;
+    e.phase='engage'; e.cd=ENEMY[e.k].cd; this.wreck(e,b);
+  }
+  wreck(e,b) {
+    e.bit=this.t; if(e.k==='spitter')this.shoot(e,...this.mid(b),ENEMY.spitter.dmg); else this.hurtBuilding(b,ENEMY[e.k].dmg);
+  }
+  // True while a machine is tearing down a building.
+  wrecking(e) { return this.t-(e.bit??-9)<WRECK; }
   lostContact(e,dt,spd) {
     const age=this.t-(e.contact??this.t), limit=e.locked?7:10;
-    e.wind=0;
+    e.wind=0; e.tg=0;
     if(age<limit){
       e.phase=e.locked?'stalk':'investigate';
-      this.approach(e,e.lastX,e.lastY,spd*dt*.71); return;
+      this.chase(e,e.lastX,e.lastY,spd*dt*.71); return;
     }
     if(e.phase!=='search'){ e.phase='search'; this.cueAt('vent',e.x,e.y); }
     const a=(age-limit)*3.2+e.id;
@@ -1178,26 +1250,28 @@ export class Sim {
       this.approach(e,e.lastX+1.3*Math.cos(a),e.lastY+.91*Math.sin(a),spd*dt);return;
     }
     if(age<limit+9 && Math.hypot(e.x-e.hx,e.y-e.hy)>.35){
-      this.approach(e,e.hx,e.hy,spd*dt);return;
+      this.chase(e,e.hx,e.hy,spd*dt);return;
     }
     Object.assign(e,{mode:'sleep',phase:'dormant',locked:false,beam:0,hot:undefined,tg:0,slide:0});
   }
   sabotage(e,dt,spd,retreat) {
     const heavy=e.k==='brute';
     if(!heavy && !(e.k==='runner' && retreat))return false;
+    const seen=b=>this.clearLine(e.x,e.y,...this.mid(b));
     if((e.nextPick??0)<=this.t) {
       e.nextPick=this.t+.33;
-      const b=this.findTarget(e,heavy?7:3.4,b=>(heavy?
-        (b.type==='gun'||b.type==='arc')&&this.watching(b):b.type==='belt'||b.type==='fastbelt') &&
-        this.clearLine(e.x,e.y,...this.mid(b)));
-      e.pick=b?.id;
+      const old=heavy&&this.buildings.get(e.pick); // on the way round a wall another turret may be closer for a moment
+      if(!(old&&this.watching(old)&&this.distB(e,old)<9&&seen(old))) {
+        const b=this.findTarget(e,heavy?7:3.4,b=>(heavy?this.watching(b):b.type==='belt'||b.type==='fastbelt') && seen(b));
+        e.pick=b?.id;
+      }
     }
     const b=this.buildings.get(e.pick);
-    if(!b||!this.clearLine(e.x,e.y,...this.mid(b)))return false;
+    if(!b||!seen(b))return false;
     e.tg=b.id;
-    if(this.distB(e,b)>.87)this.approach(e,...this.mid(b),spd*dt);
+    if(!this.touches(e,b,.87))this.chase(e,...this.mid(b),spd*dt);
     else if(e.cd<=0){
-      e.phase='engage'; e.cd=ENEMY[e.k].cd;this.hurtBuilding(b,ENEMY[e.k].dmg);
+      e.phase='engage'; e.cd=ENEMY[e.k].cd;this.wreck(e,b);
       if(!heavy&&!this.buildings.has(b.id)){e.contact=this.t-7;e.locked=true;e.retire=this.t+2;}
     }
     return true;
@@ -1208,7 +1282,7 @@ export class Sim {
     const retreat=p.vx*Math.cos(a)+p.vy*Math.sin(a)<-.7;
     if(!(e.lockEnd>this.t)&&this.sabotage(e,dt,spd,retreat))return;
     e.tg=0;
-    if(e.k==='runner' && pd>5 && lit){
+    if(e.k==='runner' && pd>5 && lit && this.openWay(e.x,e.y,p.x,p.y)){
       const side=Math.sin(a-p.ang),dir=p.ang+(Math.abs(side)<.02?sign:Math.sign(side))*.84;
       this.approach(e,p.x+Math.cos(dir)*pd*.66,p.y+Math.sin(dir)*pd*.66,spd*dt);return;
     }
@@ -1216,7 +1290,7 @@ export class Sim {
       if(e.slide>0){
         e.slide-=dt;this.approach(e,e.sx,e.sy,spd*dt);return;
       }
-      if(pd>10){this.approach(e,p.x,p.y,spd*dt);return;}
+      if(pd>10){this.chase(e,p.x,p.y,spd*dt);return;}
       if(!e.wind && e.cd<=0){e.wind=this.t+1.5;this.cueAt('spitterWind',e.x,e.y);}
       if(e.wind){
         e.phase='engage';
@@ -1233,9 +1307,9 @@ export class Sim {
       }
       return;
     }
-    if(pd>D.range+.35){
+    if(pd>D.range+.35||this.shielded(e,p)){
       if(pd>D.range+3)e.wind=0;
-      this.approach(e,p.x,p.y,dt*spd);
+      this.chase(e,p.x,p.y,dt*spd);
     }else{
       e.phase='engage';
       if(e.cd<=0&&this.ready(e)){
@@ -1295,6 +1369,66 @@ export class Sim {
     if (!hit(o.x + dx, o.y)) o.x += dx;
     if (!hit(o.x, o.y + dy)) o.y += dy;
   }
+
+  // ---------- hostile machines against walls ----------
+  // Cost of a step onto each tile: 1 for open ground and belts, more for buildings that have to be broken first, see DETOUR.
+  wade() {
+    if (this._wade) return this._wade;
+    const w = this._wade = new Uint8Array(MAP_W * MAP_H).fill(1);
+    for (const b of this.buildings.values()) { if (isLogi(b)) continue; const n = BUILD[b.type].size, c = DETOUR[b.type] || DETOUR.solid; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) w[idx(b.x + i, b.y + j)] = c; }
+    return w;
+  }
+  // The building on a tile that stops hostile machines, or undefined. The player and the drones pass everything.
+  solidAt(x, y) { return inMap(x, y) && this.wade()[idx(x, y)] > 1 ? this.at(x, y) : undefined; }
+  foeShut(x, y) { return this.isRock(x, y) || this.wade()[idx(x, y)] > 1; }
+  foeHit(x, y, r = FOE_R) { const l = Math.floor(x - r), t = Math.floor(y - r), q = Math.floor(x + r), u = Math.floor(y + r); return this.foeShut(l, t) || this.foeShut(q, t) || this.foeShut(l, u) || this.foeShut(q, u); }
+  moveFoe(e, dx, dy) {
+    if (!this.foeHit(e.x + dx, e.y)) e.x += dx;
+    if (!this.foeHit(e.x, e.y + dy)) e.y += dy;
+  }
+  // Two machines pushing into the same narrow opening would hold each other back for good. One that walks without getting
+  // anywhere is left out of the shoving for a second, see the separation in updEnemies. Walls still stop it.
+  unjam(e) {
+    if (this.t < e._look) return;
+    if (e._want > 0 && Math.hypot(e.x - e._x, e.y - e._y) < e._want * 0.2) e.slip = this.t + 1;
+    e._look = this.t + 0.5; e._want = 0; e._x = e.x; e._y = e.y;
+  }
+  // True if a hostile machine can walk there in a straight line.
+  openWay(x, y, x2, y2) { const dx = x2 - x, dy = y2 - y, n = Math.ceil(Math.hypot(dx, dy) * 5); for (let i = 1; i <= n; i++) if (this.foeHit(x + dx * i / n, y + dy * i / n)) return false; return true; }
+  // The first building on a line that would stop a blow, other than the one named.
+  between(x, y, x2, y2, own) { const dx = x2 - x, dy = y2 - y, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 10)); for (let i = 0; i <= n; i++) { const b = this.solidAt(Math.floor(x + dx * i / n), Math.floor(y + dy * i / n)); if (b && b !== own) return b; } return null; }
+  // Whether something stands between a machine and the player. A building the player is inside of is no cover at arm's length.
+  shielded(e, p) { return !!this.between(e.x, e.y, p.x, p.y, this.solidAt(Math.floor(p.x), Math.floor(p.y))); }
+  // Whether a machine reaches a building with nothing else in between.
+  touches(e, b, R) {
+    if (this.distB(e, b) > R) return false;
+    const s = BUILD[b.type].size - 0.01, near = (v, a) => Math.max(a + 0.01, Math.min(a + s, v));
+    return !this.between(e.x, e.y, near(e.x, b.x), near(e.y, b.y), b);
+  }
+  // Something was built on top of a machine, or it came to stand against rock: it steps out the short way, or breaks what holds it.
+  unstick(e, step) {
+    const own = new Set(); for (const i of [-FOE_R, FOE_R]) for (const j of [-FOE_R, FOE_R]) { const b = this.solidAt(Math.floor(e.x + i), Math.floor(e.y + j)); if (b) own.add(b); }
+    for (let r = 0.05; r <= 2.2; r += 0.05) for (let a = 0; a < 16; a++) {
+      const ux = Math.cos(a * Math.PI / 8), uy = Math.sin(a * Math.PI / 8); if (this.foeHit(e.x + ux * r, e.y + uy * r)) continue;
+      let ok = true; for (let q = 0; q < r && ok; q += 0.1) { const x = Math.floor(e.x + ux * q), y = Math.floor(e.y + uy * q), b = this.solidAt(x, y); ok = !this.isRock(x, y) && (!b || own.has(b)); }
+      if (ok) { const m = Math.min(step, r); e.x += ux * m; e.y += uy * m; return; }
+    }
+    for (const b of own) { this.bite(e, b); return; }
+  }
+  // Flow field towards a single point, shared by everything that heads there. Kept until a building changes.
+  goalField(x, y) {
+    x = Math.floor(x); y = Math.floor(y); if (!inMap(x, y)) return null;
+    const G = this._goals || (this._goals = new Map()), k = idx(x, y), w = this.wade(); let f = G.get(k);
+    if (!f || f.w !== w || this.t - f.at > 5) {
+      if (this._goalAt !== this.t) { this._goalAt = this.t; this._goalN = 0; }
+      if (this._goalN >= 3) return f || null; // the rest follow within the next steps
+      this._goalN++;
+      if (!f) { if (G.size >= GOALS) { const [old, q] = G.entries().next().value; G.delete(old); f = q; } else f = { d: new Int32Array(MAP_W * MAP_H) }; }
+      this.flood(f.d, [k]); f.w = w; f.at = this.t;
+    }
+    G.delete(k); G.set(k, f); (this._f || (this._f = {})).P = f; return f;
+  }
+
   addAlert(v) {
     const p = this.player; if (this.clean(p.x, p.y)) return;
     p.alert = Math.min(100, p.alert + v * this.tune.alertGain);
@@ -1302,11 +1436,11 @@ export class Sim {
     if (s > p.alertStage) { p.alertStage = s; p.packCd = 13; this.spawnPack(2 + s + zoneAt(Math.floor(p.x), Math.floor(p.y))); }
   }
   spawnPack(k0) {
-    const p = this.player, n = this.crowd(k0);
+    const p = this.player;
     for (let tries = 0; tries < 40; tries++) {
       const a = this.rand() * 6.283, d = 11 + this.rand() * 4, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
       const k = idx(Math.floor(x), Math.floor(y)); if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[k] || this.clean(x, y)) continue;
-      const z = zoneAt(Math.floor(x), Math.floor(y));
+      const z = zoneAt(Math.floor(x), Math.floor(y)), n = this.thin(this.crowd(k0));
       for (let i = 0; i < n; i++) { const e = this.spawnEnemy(i % 4 === 3 ? 'spitter' : (z >= 2 && i === 0 && n > 6) ? 'brute' : 'runner', x, y, 'hunt'); if(e)this.remember(e,p.x,p.y,false); if (e && !i) this.cueAt(e.k + 'Rouse', x, y); }
       return;
     }
@@ -1369,7 +1503,7 @@ export class Sim {
         }
         if (d.next <= 0) {
           d.next = 7.5; d.k++;
-          const n = this.crowd((3 + d.k + z) * (0.6 + 0.4 * this.tune.waveStrength));
+          const n = this.thin(this.crowd((3 + d.k + z) * (0.6 + 0.4 * this.tune.waveStrength)));
           for (let tries = 0; tries < 60; tries++) {
             const a = this.rand() * 6.283, r = 13 + this.rand() * 5, x = Z.pad[0] + Math.cos(a) * r, y = Z.pad[1] + Math.sin(a) * r;
             if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[idx(Math.floor(x), Math.floor(y))] || zoneAt(Math.floor(x), Math.floor(y)) !== z) continue;
@@ -1438,19 +1572,20 @@ export class Sim {
     if (!W.plan) this.planWave(); if (!W.plan) return;
     W.n++; this.sizeWave(W.n); W.next = this.tune.waveInterval * (0.75 + 0.5 * this.rand()); // no rhythm to count on
     const nests = (W.plan.from || [[W.plan.zone, 0]]).map(([z, i]) => this.Z[z].nests[i]), u = W.plan.units, L = [];
-    let turn = 0; for (const k in u) for (let i = 0; i < u[k]; i++) { const ns = nests[turn++ % nests.length]; L.push([k, ns[0], ns[1]]); }
+    let turn = 0; for (const k in u) for (let i = this.thin(u[k]); i > 0; i--) { const ns = nests[turn++ % nests.length]; L.push([k, ns[0], ns[1]]); }
     for (let i = L.length - 1; i > 0; i--) { const j = this.ri(0, i); [L[i], L[j]] = [L[j], L[i]]; }
     W.queue.push(...L); this.mark('wave:' + W.n); for (const q of nests) this.cueAt('shutter', ...q); // nothing is announced, a gate rattles where they come from
     this.planWave();
   }
 
   // ---------- enemies ----------
-  spawnEnemy(k, x, y, mode) {
+  // skip: draws the same numbers and takes the same id, but nobody appears.
+  spawnEnemy(k, x, y, mode, skip) {
     if (this.Y && k !== 'boss') k = 'runner'; // the sample ships one enemy type
     if (this.enemies.length >= this.crowd(MAX_ENEMIES)) return null;
-    if (this.isRock(Math.floor(x), Math.floor(y))) { x = Math.floor(x) + 0.5; y = Math.floor(y) + 0.5; let f = false; for (let r = 1; r < 5 && !f; r++) for (let a = 0; a < 8 && !f; a++) { const nx = x + Math.round(Math.cos(a * 0.785)) * r, ny = y + Math.round(Math.sin(a * 0.785)) * r; if (!this.isRock(Math.floor(nx), Math.floor(ny))) { x = nx; y = ny; f = true; } } if (!f) return null; }
+    if (this.foeShut(Math.floor(x), Math.floor(y))) { x = Math.floor(x) + 0.5; y = Math.floor(y) + 0.5; let f = false; for (let r = 1; r < 5 && !f; r++) for (let a = 0; a < 8 && !f; a++) { const nx = x + Math.round(Math.cos(a * 0.785)) * r, ny = y + Math.round(Math.sin(a * 0.785)) * r; if (!this.foeShut(Math.floor(nx), Math.floor(ny))) { x = nx; y = ny; f = true; } } if (!f) return null; }
     const hp = ENEMY[k].hp * this.tune.enemyHp, e = { id: this.nextId++, k, x, y, hp, max: hp, mode, phase:mode==='sleep'?'dormant':'investigate',lastX:x,lastY:y,contact:this.t, cd: this.rand(), tg: 0, scan: 0, s1: 3, s2: 8, hx: x, hy: y };
-    this.enemies.push(e); return e;
+    if (skip) return null; this.enemies.push(e); return e;
   }
   hurtEnemy(e, dmg, pierce) {
     if (e.hp <= 0) return;
@@ -1470,25 +1605,27 @@ export class Sim {
     }
     this.ghosts.push({ type: b.type, x: b.x, y: b.y, dir: b.dir, recipe: b.recipe, filter: b.filter, keep: b.keep }); if (this.ghosts.length > 200) this.ghosts.shift();
   }
-  // Bucketed Dijkstra. Buildings are passable at extra cost because enemies chew through them.
-  field(name, sources, maxD = 4000) {
-    const F = this._f || (this._f = {}); const N = MAP_W * MAP_H, f = F[name] || (F[name] = { d: new Int32Array(N), at: -1 });
-    f.at = this.t; const dist = f.d.fill(INF); let bk = [[], [], [], [], [], [], [], []], left = 0;
+  // Bucketed Dijkstra. Buildings are passable at extra cost because enemies chew through them; belts are simply walked across.
+  field(name, sources, maxD) {
+    const F = this._f || (this._f = {}), f = F[name] || (F[name] = { d: new Int32Array(MAP_W * MAP_H), at: -1 });
+    f.at = this.t; this.flood(f.d, sources, maxD); return f;
+  }
+  flood(dist, sources, maxD = 4000) {
+    const w = this.wade(), bk = Array.from({ length: 32 }, () => []); let left = 0; dist.fill(INF); // one bucket per cost, so a step must cost less than 32
     for (const s of sources) if (dist[s] !== 0) { dist[s] = 0; bk[0].push(s); left++; }
     for (let c = 0; left > 0 && c < maxD; c++) {
-      const L = bk[c & 7];
+      const L = bk[c & 31];
       for (let i = 0; i < L.length; i++) {
         const k = L[i]; left--; if (dist[k] !== c) continue;
         const x = k % MAP_W, y = (k / MAP_W) | 0;
         for (let d = 0; d < 4; d++) {
           const nx = x + DX[d], ny = y + DY[d]; if (!inMap(nx, ny)) continue;
           const nk = k + DX[d] + DY[d] * MAP_W; if (this.rock[nk]) continue;
-          const nc = c + (this.grid[nk] ? 6 : 1); if (nc < dist[nk]) { dist[nk] = nc; bk[nc & 7].push(nk); left++; }
+          const nc = c + w[nk]; if (nc < dist[nk]) { dist[nk] = nc; bk[nc & 31].push(nk); left++; }
         }
       }
-      bk[c & 7] = [];
+      if (L.length) bk[c & 31] = [];
     }
-    return f;
   }
   cellsOf(pred) {
     const r = []; for (const b of this.buildings.values()) { if (!pred(b)) continue; const s = BUILD[b.type].size; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) r.push(idx(b.x + i, b.y + j)); }
@@ -1498,24 +1635,29 @@ export class Sim {
     const F = this._f || {}, t = this.t, stale = (n, m) => !F[n] || t - F[n].at > m;
     const needW=this.enemies.some(e=>e.mode==='wave'||e.mode==='siege'||e.k==='boss'&&this.zones[3].deploy);
     if (needW && ((this._dirty && stale('B', 0.6)) || stale('B', 5))) {
-      this._dirty = false; const all = this.cellsOf(() => true), L = this.cellsOf(b => isLogi(b) || b.type === 'unloader' || b.type === 'drone'), T = this.cellsOf(b => b.type === 'gun' || b.type === 'arc');
+      this._dirty = false; const all = this.cellsOf(b => b.type !== 'wall'), L = this.cellsOf(b => isLogi(b) || b.type === 'unloader' || b.type === 'drone'), T = this.cellsOf(b => b.type === 'gun' || b.type === 'arc');
       this.field('B', all); this.field('L', L.length ? L : all); this.field('T', T.length ? T : all);
       const dep = this.zones.find(z => z.deploy); if (dep) this.field('S', this.cellsOf(b => b.id === dep.deploy.id));
     }
   }
   steer(e, name, dt, spd) {
-    const f = this._f && this._f[name]; if (!f) return;
+    const f = this._f && this._f[name], b = f && this.follow(e, f, spd * dt); if (b) e.tg = b.id;
+    return b;
+  }
+  // One step down a flow field. Returns the building in the way once the machine stands in front of it.
+  follow(e, f, step) {
     const x = Math.floor(e.x), y = Math.floor(e.y), here = f.d[idx(x, y)]; let best = here, bx = 0, by = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!i && !j) continue; const nx = x + i, ny = y + j; if (this.isRock(nx, ny)) continue;
-      if (i && j && (this.isRock(x + i, y) || this.isRock(x, y + j) || this.grid[idx(nx, ny)] || this.grid[idx(x + i, y)] || this.grid[idx(x, y + j)])) continue;
+      if (i && j && (this.foeShut(nx, ny) || this.foeShut(x + i, y) || this.foeShut(x, y + j))) continue;
       const v = f.d[idx(nx, ny)] + (i && j ? 0.4 : 0); if (v < best) { best = v; bx = i; by = j; }
     }
-    if (!bx && !by) return;
-    const blk = this.at(x + bx, y + by);
-    if (blk) { e.tg = blk.id; const [cx, cy] = [x + bx + 0.5, y + by + 0.5]; if (Math.max(Math.abs(cx - e.x), Math.abs(cy - e.y)) <= 0.95) return; }
-    const tx = x + bx + 0.5 - e.x, ty = y + by + 0.5 - e.y, l = Math.hypot(tx, ty) || 1;
-    this.moveBody(e, tx / l * spd * dt, ty / l * spd * dt, 0.2);
+    if (!bx && !by) return null;
+    const cx = x + bx + 0.5, cy = y + by + 0.5, blk = this.solidAt(x + bx, y + by);
+    if (blk && Math.max(Math.abs(cx - e.x), Math.abs(cy - e.y)) <= 0.95) return blk;
+    const tx = cx - e.x, ty = cy - e.y, l = Math.hypot(tx, ty) || 1; e._want = (e._want || 0) + step;
+    this.moveFoe(e, tx / l * step, ty / l * step);
+    return null;
   }
   findTarget(e, R, pred) {
     const r = Math.ceil(R) + 1, x0 = Math.floor(e.x), y0 = Math.floor(e.y); let best = null, bd = R;
@@ -1569,6 +1711,8 @@ export class Sim {
           continue;
         }
       }
+      if(this.foeHit(e.x,e.y)){this.unstick(e,spd*dt);continue;}
+      this.unjam(e);
       if(e.mode==='siege'&&e.phase==='dormant')e.phase='investigate';
       if(e.mode==='siege'&&!this._bub)e.mode=this.zones[ez].claimed?'wave':'hunt';
       if(e.lure>0)e.lure-=dt;
@@ -1586,23 +1730,25 @@ export class Sim {
         else this.lostContact(e,dt,spd);
       }else{
         if(this.sabotage(e,dt,spd,false))continue;
-        const siege = e.mode === 'siege';
+        // Only shots go past a wall, and then they hit it.
+        const siege = e.mode === 'siege', near = (b, more) => e.k === 'spitter' ? this.distB(e, b) <= D.range + more : this.touches(e, b, D.range + more);
         if (e.scan <= 0) {
           e.scan = 0.3; const cur = this.buildings.get(e.tg);
-          if (!cur || this.distB(e, cur) > D.range + 0.3) {
-            const pred = siege ? (b => b.type === 'relay' || e.k === 'spitter') : e.k === 'runner' ? (b => isLogi(b) || b.type === 'hq') : e.k === 'brute' ? (b => b.type === 'gun' || b.type === 'arc' || b.type === 'hq') : () => true;
-            const n = this.findTarget(e, D.range, pred); e.tg = n ? n.id : 0;
+          if (!cur || !near(cur, 0.3)) {
+            // Nobody picks a wall by choice: it is only broken when the way leads through it, or hit by a shot at what stands behind.
+            const pred = e.k === 'spitter' ? (b => b.type !== 'wall') : siege ? (b => b.type === 'relay') : e.k === 'runner' ? (b => isLogi(b) || b.type === 'hq') : e.k === 'brute' ? (b => b.type === 'gun' || b.type === 'arc' || b.type === 'hq') : () => true;
+            const n = this.findTarget(e, D.range, b => pred(b) && near(b, 0.1)); e.tg = n ? n.id : 0;
           }
         }
         const b = e.tg && this.buildings.get(e.tg);
-        if (b && this.distB(e, b) <= D.range + 0.1) { e.phase='engage'; if (e.cd <= 0) { e.cd = D.cd; if (e.k === 'spitter') { const [x, y] = this.mid(b); this.shoot(e, x, y, D.dmg); } else this.hurtBuilding(b, D.dmg); } }
+        if (b && near(b, 0.1)) { e.phase='engage'; if (e.cd <= 0) { e.cd = D.cd; this.wreck(e, b); } }
         else this.steer(e, siege ? 'S' : e.k === 'runner' ? 'L' : e.k === 'brute' ? 'T' : 'B', dt, spd);
       }
       // soft separation
-      for (let j = i + 1; j < E.length; j++) {
-        const o = E[j], dx = o.x - e.x, dy = o.y - e.y; if (dx > 1 || dx < -1 || dy > 1 || dy < -1 || o.mode === 'sleep') continue;
+      if (!(this.t < e.slip)) for (let j = i + 1; j < E.length; j++) {
+        const o = E[j], dx = o.x - e.x, dy = o.y - e.y; if (dx > 1 || dx < -1 || dy > 1 || dy < -1 || o.mode === 'sleep' || this.t < o.slip) continue;
         const m = (D.r + ENEMY[o.k].r) * 0.9, d = Math.hypot(dx, dy) || 0.01; if (d >= m) continue;
-        const s = (m - d) * 0.25, ux = d > 0.02 ? dx / d : 0.7, uy = d > 0.02 ? dy / d : 0.7; this.moveBody(e, -ux * s, -uy * s, 0.2); this.moveBody(o, ux * s, uy * s, 0.2);
+        const s = (m - d) * 0.25, ux = d > 0.02 ? dx / d : 0.7, uy = d > 0.02 ? dy / d : 0.7; this.moveFoe(e, -ux * s, -uy * s); this.moveFoe(o, ux * s, uy * s);
       }
     }
     if (E.some(e => e.hp <= 0)) this.enemies = E.filter(e => e.hp > 0);
@@ -1633,8 +1779,8 @@ export class Sim {
       return;
     }
     const relay = dep && this.buildings.get(dep.id);
-    if (relay && pd > 7) { if (this.distB(e, relay) <= D.range) { if (e.cd <= 0) { e.cd = D.cd; this.hurtBuilding(relay, D.dmg); } } else this.steer(e, 'S', dt, spd); return; }
-    if (pd <= D.range + 0.4) { e.phase='engage'; if (e.cd <= 0 && this.ready(e)) { e.cd = D.cd; this.cueAt('bossStrike', e.x, e.y); this.hurtPlayer(D.dmg, false, p, Math.atan2(e.y - p.y, e.x - p.x)); } } else if(Number.isFinite(pd)) this.approach(e,p.x,p.y,dt*spd);
+    if (relay && pd > 7) { const b = this.touches(e, relay, D.range) ? relay : this.steer(e, 'S', dt, spd); if (b) this.bite(e, b); return; }
+    if (pd <= D.range + 0.4 && !this.shielded(e, p)) { e.phase='engage'; if (e.cd <= 0 && this.ready(e)) { e.cd = D.cd; this.cueAt('bossStrike', e.x, e.y); this.hurtPlayer(D.dmg, false, p, Math.atan2(e.y - p.y, e.x - p.x)); } } else if(Number.isFinite(pd)) this.chase(e,p.x,p.y,dt*spd);
   }
   updBullets(dt) {
     for (const b of this.bullets) {
@@ -1697,7 +1843,7 @@ export class Sim {
     }
     s.known = 'known' in o ? unpackKnown(o.known) : new Uint8Array(MAP_W * MAP_H);
     if (!('known' in o)) { s.lamps = s.power.supply > 0 ? 1 : 0; for (const b of [...s.buildings.values(), ...s.plans]) if (isTurret(b.type)) { b.dir = s.facing(b.x, b.y); b.ang = b.dir * Math.PI / 2; } } // turrets had no direction before v0.3.1
-    s.fx = []; s._dirty = true; s._bub = s.bubble(); return s;
+    s.fx = []; s._dirty = true; s._wade = null; s._bub = s.bubble(); return s;
   }
 }
 Object.assign(Sim.prototype, crewMethods, sightMethods, helperMethods, entryMethods);

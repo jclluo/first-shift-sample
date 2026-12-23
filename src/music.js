@@ -142,7 +142,9 @@ export function music(ctx, out, st) {
   if (!M || M.ctx !== ctx) M = engine(ctx, out);
   const t = ctx.currentTime, dt = Math.min(1, Math.max(0, t - (M.t ?? t)));
   M.t = t;
-  const scene = M.shift(st);
+  // Audition changes the score only. Low-air alarms still follow the actual player.
+  const audition = st.zoneMode && (st.mode === 'home' || st.mode === 'frozen');
+  const scene = M.shift(audition ? { ...st, mode: st.zoneMode==='home'?'home':'frozen', claimed: st.zoneMode==='home' } : st);
   if (scene !== M.mode || st.world !== M.world) {
     M.world = st.world;
     M.mode = scene;

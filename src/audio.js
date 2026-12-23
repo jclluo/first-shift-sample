@@ -399,8 +399,10 @@ function take(name, count, gap, dur, prio, level) {
         lp.type = 'lowpass'; lp.frequency.value = 9700 * air ** 3;
         gain.connect(lp); lp.connect(out);
       } else gain.connect(out);
-      v.endAt = now + buf.duration / src.playbackRate.value + 0.02;
-      v.bindEnd(src); src.start(now, v.warning ? Math.max(0, now - t) : 0);
+      // A delayed warning must still end on the attack frame.
+      const offset = v.warning ? Math.max(0, now - t) : 0;
+      v.endAt = now + (buf.duration - offset) / src.playbackRate.value + 0.02;
+      v.bindEnd(src); src.start(now, offset);
     }
     if (loading.has(key)) loading.get(key).then(playReady);
     else playReady();

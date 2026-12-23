@@ -45,15 +45,29 @@ function compose(thaw) {
     [43,50,53,57, '0:65 3:62 5:57 7:60'],
     [38,53,57,64, '0:62']
   ];
+  // Middle eight, a quieter answer and a new return to the original coda.
+  const bridge = [
+    [43,50,58,65,'0:67 2:69 5:70'], [40,52,55,62,'1:67 4:64'],
+    [41,53,57,60,'0:65 3:60 6:69'], [36,52,55,62,'3:67 6:64'],
+    [34,53,57,62,'0:65 3:69 5:70 7:74'], [33,52,55,60,'2:72 5:67'],
+    [38,53,57,64,'0:69 3:65 6:64'], [38,50,57,60,'2:62'],
+    [41,53,57,64,'1:57 4:60'], [36,52,55,62,'2:64 6:62'],
+    [34,50,53,60,'1:65 4:62 7:60'], [43,53,58,62,'3:58'],
+    [38,53,57,60,'0:57 3:62 6:65'], [41,52,57,60,'1:69 5:72'],
+    [36,52,55,62,'0:67 3:64 5:60 7:62'], [33,52,57,61,'2:64 6:61']
+  ];
+  if (!thaw) bridge.push([34,53,57,62,'1:62 4:65'],[43,53,58,62,'1:67 4:70'],
+    [36,52,55,62,'1:72 4:67 7:64'],[33,52,57,61,'0:69 5:61']);
+  rows.splice(16,0,...bridge);
   rows.forEach(([root,a,b,c,phrase],i) => {
     function put(k, voice, midi, level, pan=0, offset=0) {
       notes.push({time:(8*i+k)*beat/2 + offset,voice,midi,level,pan});
     }
-    const end=i===19, part=i%4, soft=i===15||end;
+    const end=i===rows.length-1, part=i%4, soft=i===15||i>=24&&i<28||end;
     const line=phrase.split(' ').map(x=>x.split(':').map(Number));
     line.forEach(([k,p],j)=>{
       const v=[1,.78,.65,.86][j];
-      put(k,'key',p,(thaw ? .48:.58)*v,.19,.023 + .009*Math.sin(i*3+j));
+      put(k,'key',thaw && i>=16 && i<24 ? p+12 : p,(thaw ? .48:.58)*v,.19,.023 + .009*Math.sin(i*3+j));
       if(thaw && (j===0||j===3) && i%4!==3) put(k,'glass',p<71?p+12:p,.24*v,-.36,.041);
     });
     if (thaw) {
@@ -107,7 +121,49 @@ function synth(voice, midi, rate) {
   return data;
 }
 
-const scores = [compose(false), compose(true)];
+// 《夜班电车》: syncopated muted keys. 《温室来信》: slow rising broken chords.
+function interlude(garden) {
+  const beat = 60/(garden ? 72 : 80), notes = [];
+  const harmony = {
+    d:[38,53,57,64], b:[34,53,57,62], f:[41,52,57,60],
+    c:[36,52,55,62], g:[43,53,58,62], a:[33,52,55,60], e:[40,52,55,60]
+  };
+  const bars = garden ? ['fbcd','gbcf','deaf','bgac','dfgc','bgda','fcbg','dafc','gbcf']
+                      : ['aadc','fgda','bdgc','feca','ggda','fcbg','ddac','gbcf','aagd','bcda'];
+  const phrases = garden ? [
+    [[0,69],[4,72],[7,76]], [[2,74],[5,69]], [[1,67],[4,64],[6,62]], [[3,65]],
+    [[0,70],[3,74],[6,77]], [[1,76],[5,72]], [[2,69],[6,67]], [[0,65],[5,60]]
+  ] : [
+    [[0,57],[3,60],[4.5,64]], [[2,67],[5,64],[7,60]], [[1,62],[4,65]], [[3,64],[6,60]],
+    [[0,65],[2.5,69],[5,72]], [[1,70],[4.5,67]], [[0,69],[3,65],[5,62]], [[2,60],[6,57]]
+  ];
+  const form = bars.join('');
+  [...form].forEach((ch,i)=>{
+    const [root,a,b,c] = harmony[ch], end = i===form.length-1, section=Math.floor(i/8);
+    const put = (k,voice,midi,level,pan=0)=>notes.push({time:(i*4+k/2)*beat,voice,midi,level,pan});
+    put(0,'round',root,garden?.65:.76);
+    if (garden) {
+      put(0,'warm',a,.32,-.28);
+      put(.25,'warm',b,.24,.38);
+      if (!end) [c,b,a].forEach((m,j)=>put([1,3.5,6][j],'key',m,.24-.04*j,.35-.3*j));
+      if (section===2 || i%4===2) put(4,'glass',c+12,.145,.38);
+    } else if (!end) {
+      put(3,'wood',b,.42,-.4); put(3.08,'wood',c,.31,.25);
+      if (i%4!==3) put(5,'pluck',root+12,.39,.12);
+      if (section!==2) for(const k of [1,3.5,6]) put(k,'tick',k===6?60:55,.095,k===1?.3:-.3);
+      if (section===3) put(1,'warm',a,.23,-.38);
+    }
+    const line=end ? [[0,garden?65:57]] : phrases[(i+section*3)%8];
+    line.forEach(([k,m],j)=>{
+      const up = garden ? section===2?-12:0 : section===1||section===3?12:0;
+      put(k+.035,garden && section!==2?'glass':'key',m+up,(garden?.31:.48)*(1-j*.15),-.16);
+      if (!end && section===3 && !j) put(6.5,'wood',b+12,.16,.46);
+    });
+  });
+  return {notes:notes.sort((a,b)=>a.time-b.time),length:beat*4*form.length};
+}
+export const trackNames = ['接线','化冻','夜班电车','温室来信'];
+export const scores = [compose(false),compose(true),interlude(false),interlude(true)];
 
 // Each AudioContext owns a small sample cache. The original room and its dry
 // signal both pass through the same final gain, so the fade also stops echoes.
@@ -120,17 +176,16 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
   bus.connect(zone);
   zone.connect(out);
   tone.connect(bus);
-  let frozen = false;
+  let frozen = false, request, unlocked = false;
+  const order = [0,2,3,1];
   let previous, world, scene = '', next = 0, start = 0, pos = 0, active, deadline = 0;
 
   function fade(value, seconds, g = bus.gain) {
     const t = ctx.currentTime;
+    const current = g.value;
     if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
-    else {
-      const current = g.value;
-      g.cancelScheduledValues?.(t);
-      g.setValueAtTime(current, t);
-    }
+    else g.cancelScheduledValues?.(t);
+    g.setValueAtTime(current, t);
     g.linearRampToValueAtTime(value, t + seconds);
   }
 
@@ -157,12 +212,12 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
   function tick(st) {
     const t = ctx.currentTime, claims = st.claims ?? 0;
     const menu = st.mode === 'title' || st.mode === 'end';
-    const changed = world !== st.world || claims < previous;
+    const changed = world !== st.world;
     const gained = !changed && previous != null && claims > previous && !st.halt;
     if (changed || menu) {
       next = 0;
       active = null;
-      if (changed) scene = '';
+      if (changed) { scene = ''; unlocked = claims > 0; }
     }
     world = st.world;
     previous = menu ? undefined : claims;
@@ -170,7 +225,7 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
     const frost = !menu && !quiet && (st.claimed === false || ['frozen','hold'].includes(st.mode));
     if (!quiet && frost !== frozen) {
       frozen = frost;
-      fade(frozen ? 0 : 1, frozen ? 0.46 : gained ? 0.12 : 0.65, zone.gain);
+      fade(frozen ? 0 : 1, frozen ? 4 : 2.5, zone.gain);
     }
     if (quiet) {
       if (scene !== 'quiet') fade(0, 0.46);
@@ -183,10 +238,16 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
     }
     if (gained) {
       fade(1, 0.12);
-      next = 1;
+      if (!unlocked) next = order.indexOf(1);
+      unlocked = true;
       active = null;
       deadline = t + thawSeconds;
       return scene = 'thaw';
+    }
+    if (st.request && request !== st.request && scores[st.request.track]) {
+      request = st.request;
+      next = order.indexOf(request.track);
+      scene = 'home'; active = null; deadline = t;
     }
     if (scene === 'thaw' && t < deadline) return scene;
     if (scene !== 'home') {
@@ -199,12 +260,12 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
     if (t < deadline) return scene;
     if (active && t >= start + active.length) {
       active = null;
-      deadline = t + 12;
+      deadline = t + 20 + Math.random()*25;
       return scene;
     }
     if (!active) {
-      active = scores[claims > 0 ? next : 0];
-      next = active === scores[0] ? 1 : 0;
+      active = scores[order[next]];
+      next = (next + 1) % (unlocked ? 4 : 3);
       pos = 0;
       start = t + 0.025;
       fade(1, 1.5);

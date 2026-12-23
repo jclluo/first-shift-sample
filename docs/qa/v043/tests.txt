@@ -1,0 +1,1340 @@
+TAP version 13
+# Subtest: a mixed alloy belt with twice as much scrap never stops, and nothing is lost
+ok 1 - a mixed alloy belt with twice as much scrap never stops, and nothing is lost
+  ---
+  duration_ms: 1158.3776
+  type: 'test'
+  ...
+# Subtest: a mixed alloy belt with four times as much coal never stops, and nothing is lost
+ok 2 - a mixed alloy belt with four times as much coal never stops, and nothing is lost
+  ---
+  duration_ms: 835.9579
+  type: 'test'
+  ...
+# Subtest: a mixed alloy belt with long runs of one kind never stops, and nothing is lost
+ok 3 - a mixed alloy belt with long runs of one kind never stops, and nothing is lost
+  ---
+  duration_ms: 781.6318
+  type: 'test'
+  ...
+# Subtest: surplus is only handed on when the outlet leads to the station
+ok 4 - surplus is only handed on when the outlet leads to the station
+  ---
+  duration_ms: 403.7461
+  type: 'test'
+  ...
+# Subtest: materials on lines of their own simply wait, nothing is sent away
+ok 5 - materials on lines of their own simply wait, nothing is sent away
+  ---
+  duration_ms: 244.7207
+  type: 'test'
+  ...
+# Subtest: a circuit assembler on one mixed belt keeps going too
+ok 6 - a circuit assembler on one mixed belt keeps going too
+  ---
+  duration_ms: 772.8623
+  type: 'test'
+  ...
+# Subtest: a splitter right in front of the smelter neither stalls the line nor swallows the products
+ok 7 - a splitter right in front of the smelter neither stalls the line nor swallows the products
+  ---
+  duration_ms: 744.1223
+  type: 'test'
+  ...
+# Subtest: chained splitters and crossings in front of the smelter do not take the products back
+ok 8 - chained splitters and crossings in front of the smelter do not take the products back
+  ---
+  duration_ms: 1922.6211
+  type: 'test'
+  ...
+# Subtest: without the research a smelter says what is missing
+ok 9 - without the research a smelter says what is missing
+  ---
+  duration_ms: 7.2238
+  type: 'test'
+  ...
+# Subtest: buildings replace the logistics under them and give everything back
+ok 10 - buildings replace the logistics under them and give everything back
+  ---
+  duration_ms: 1.668
+  type: 'test'
+  ...
+# Subtest: goods on a belt survive its replacement by a junction
+ok 11 - goods on a belt survive its replacement by a junction
+  ---
+  duration_ms: 12.5303
+  type: 'test'
+  ...
+# Subtest: rebuilding leaves newer belts alone
+ok 12 - rebuilding leaves newer belts alone
+  ---
+  duration_ms: 1.5603
+  type: 'test'
+  ...
+# Subtest: rows are spaced by the size of the building and stop where the materials do
+ok 13 - rows are spaced by the size of the building and stop where the materials do
+  ---
+  duration_ms: 16.7117
+  type: 'test'
+  ...
+# Subtest: finished goods go into the backpack with one action, up to the weight limit
+ok 14 - finished goods go into the backpack with one action, up to the weight limit
+  ---
+  duration_ms: 1.8607
+  type: 'test'
+  ...
+# Subtest: miners give up their ore by hand
+ok 15 - miners give up their ore by hand
+  ---
+  duration_ms: 1.2296
+  type: 'test'
+  ...
+# Subtest: the power summary separates what is drawn now from everything at work
+ok 16 - the power summary separates what is drawn now from everything at work
+  ---
+  duration_ms: 9.5704
+  type: 'test'
+  ...
+# Subtest: goals that only count automatic deliveries are marked
+ok 17 - goals that only count automatic deliveries are marked
+  ---
+  duration_ms: 0.1819
+  type: 'test'
+  ...
+# Subtest: sound cues are bounded and never saved
+ok 18 - sound cues are bounded and never saved
+  ---
+  duration_ms: 103.6032
+  type: 'test'
+  ...
+# Subtest: a plan takes nothing until work starts, then becomes a building with the same id
+ok 19 - a plan takes nothing until work starts, then becomes a building with the same id
+  ---
+  duration_ms: 92.4184
+  type: 'test'
+  ...
+# Subtest: two drones work at once, the rest waits in line
+ok 20 - two drones work at once, the rest waits in line
+  ---
+  duration_ms: 27.3172
+  type: 'test'
+  ...
+# Subtest: belts are close to instant
+ok 21 - belts are close to instant
+  ---
+  duration_ms: 12.4246
+  type: 'test'
+  ...
+# Subtest: out of range a plan waits and starts once the player comes closer
+ok 22 - out of range a plan waits and starts once the player comes closer
+  ---
+  duration_ms: 15.4049
+  type: 'test'
+  ...
+# Subtest: walking away pauses the work without losing progress or materials
+ok 23 - walking away pauses the work without losing progress or materials
+  ---
+  duration_ms: 47.0707
+  type: 'test'
+  ...
+# Subtest: cancelling refunds everything, before, during and for the whole list
+ok 24 - cancelling refunds everything, before, during and for the whole list
+  ---
+  duration_ms: 8.9076
+  type: 'test'
+  ...
+# Subtest: without materials a plan waits and does not hold up what can be paid
+ok 25 - without materials a plan waits and does not hold up what can be paid
+  ---
+  duration_ms: 23.1058
+  type: 'test'
+  ...
+# Subtest: machines planned over belts leave them running until the work is done
+ok 26 - machines planned over belts leave them running until the work is done
+  ---
+  duration_ms: 42.7298
+  type: 'test'
+  ...
+# Subtest: lines cross and join belts that are only planned
+ok 27 - lines cross and join belts that are only planned
+  ---
+  duration_ms: 39.55
+  type: 'test'
+  ...
+# Subtest: turning a belt costs nothing
+ok 28 - turning a belt costs nothing
+  ---
+  duration_ms: 2.0931
+  type: 'test'
+  ...
+# Subtest: the preview tells far cells from missing materials
+ok 29 - the preview tells far cells from missing materials
+  ---
+  duration_ms: 1.876
+  type: 'test'
+  ...
+# Subtest: taking down is limited to the same range
+ok 30 - taking down is limited to the same range
+  ---
+  duration_ms: 1.7613
+  type: 'test'
+  ...
+# Subtest: destroyed buildings can be planned again with their settings
+ok 31 - destroyed buildings can be planned again with their settings
+  ---
+  duration_ms: 7.0773
+  type: 'test'
+  ...
+# Subtest: nothing is built while the player is down or in frozen land
+ok 32 - nothing is built while the player is down or in frozen land
+  ---
+  duration_ms: 68.5242
+  type: 'test'
+  ...
+# Subtest: plans and half finished work survive a save, and older saves load
+ok 33 - plans and half finished work survive a save, and older saves load
+  ---
+  duration_ms: 104.8284
+  type: 'test'
+  ...
+# Subtest: random planning, cancelling and walking never creates or loses materials
+ok 34 - random planning, cancelling and walking never creates or loses materials
+  ---
+  duration_ms: 14935.4621
+  type: 'test'
+  ...
+# Subtest: a shift starts with the truck driving in, and the player takes over at the end of the dismount
+ok 35 - a shift starts with the truck driving in, and the player takes over at the end of the dismount
+  ---
+  duration_ms: 157.5784
+  type: 'test'
+  ...
+# Subtest: the lights of the arrival follow each other: gate and markers, a dark beat, the cab, headlights, flashlight, panels
+ok 36 - the lights of the arrival follow each other: gate and markers, a dark beat, the cab, headlights, flashlight, panels
+  ---
+  duration_ms: 209.8865
+  type: 'test'
+  ...
+# Subtest: skipping with the cab open lets it close behind the rig
+ok 37 - skipping with the cab open lets it close behind the rig
+  ---
+  duration_ms: 236.9284
+  type: 'test'
+  ...
+# Subtest: skipping the ride ends in the same place, and both survive a save
+ok 38 - skipping the ride ends in the same place, and both survive a save
+  ---
+  duration_ms: 375.7283
+  type: 'test'
+  ...
+# Subtest: headlights are real light, stop at walls and go out once the station has power, for good
+ok 39 - headlights are real light, stop at walls and go out once the station has power, for good
+  ---
+  duration_ms: 478.0317
+  type: 'test'
+  ...
+# Subtest: nothing can be built where the truck stands
+ok 40 - nothing can be built where the truck stands
+  ---
+  duration_ms: 17.9941
+  type: 'test'
+  ...
+# Subtest: a wrecked rig comes back through the station door
+ok 41 - a wrecked rig comes back through the station door
+  ---
+  duration_ms: 1671.664
+  type: 'test'
+  ...
+# Subtest: the escort lamp lights nothing beyond ten tiles, however fast the player moves away
+ok 42 - the escort lamp lights nothing beyond ten tiles, however fast the player moves away
+  ---
+  duration_ms: 758.2831
+  type: 'test'
+  ...
+# Subtest: aperture: core, penumbra, rear disc, wall, flood, blind
+ok 43 - aperture: core, penumbra, rear disc, wall, flood, blind
+  ---
+  duration_ms: 14.7161
+  type: 'test'
+  ...
+# Subtest: burst has no knowledge or targeting permission, even on rapid fire
+ok 44 - burst has no knowledge or targeting permission, even on rapid fire
+  ---
+  duration_ms: 78.3659
+  type: 'test'
+  ...
+# Subtest: work locks light and release restores aim, with interrupted progress cleared
+ok 45 - work locks light and release restores aim, with interrupted progress cleared
+  ---
+  duration_ms: 90.0569
+  type: 'test'
+  ...
+# Subtest: brute charge requires sustained direct beam, heavy well contracts light
+ok 46 - brute charge requires sustained direct beam, heavy well contracts light
+  ---
+  duration_ms: 158.5751
+  type: 'test'
+  ...
+# Subtest: jam warned, temporary, never blocks emergency restart
+ok 47 - jam warned, temporary, never blocks emergency restart
+  ---
+  duration_ms: 140.9453
+  type: 'test'
+  ...
+# Subtest: fractional loot maintains average for single-item crates for all shifts
+ok 48 - fractional loot maintains average for single-item crates for all shifts
+  ---
+  duration_ms: 12.8749
+  type: 'test'
+  ...
+# Subtest: report freezes accounting before free play and survives reload
+ok 49 - report freezes accounting before free play and survives reload
+  ---
+  duration_ms: 21.226
+  type: 'test'
+  ...
+# Subtest: following the tutorial connects the first line, then it disappears for good
+ok 50 - following the tutorial connects the first line, then it disappears for good
+  ---
+  duration_ms: 854.1509
+  type: 'test'
+  ...
+# Subtest: tutorial resumes a half-built belt
+ok 51 - tutorial resumes a half-built belt
+  ---
+  duration_ms: 30.784
+  type: 'test'
+  ...
+# Subtest: no step-by-step help after the first objective, only a one-line goal
+ok 52 - no step-by-step help after the first objective, only a one-line goal
+  ---
+  duration_ms: 302.1814
+  type: 'test'
+  ...
+# Subtest: each scenario starts on an objective that is still open
+ok 53 - each scenario starts on an objective that is still open
+  ---
+  duration_ms: 682.1744
+  type: 'test'
+  ...
+# Subtest: grace holds the first wave until the defence objective is complete
+ok 54 - grace holds the first wave until the defence objective is complete
+  ---
+  duration_ms: 440.9251
+  type: 'test'
+  ...
+# Subtest: saves from the 16-objective build load at the matching objective
+ok 55 - saves from the 16-objective build load at the matching objective
+  ---
+  duration_ms: 235.4318
+  type: 'test'
+  ...
+# Subtest: hover text covers every tile without errors and names key landmarks
+ok 56 - hover text covers every tile without errors and names key landmarks
+  ---
+  duration_ms: 942.9717
+  type: 'test'
+  ...
+# Subtest: every name and description comes from the copy deck
+ok 57 - every name and description comes from the copy deck
+  ---
+  duration_ms: 0.4385
+  type: 'test'
+  ...
+# Subtest: no retired wording is left in the source
+ok 58 - no retired wording is left in the source
+  ---
+  duration_ms: 106.8038
+  type: 'test'
+  ...
+# Subtest: parked trams block the way without cutting anything off
+ok 59 - parked trams block the way without cutting anything off
+  ---
+  duration_ms: 67.1147
+  type: 'test'
+  ...
+# Subtest: building empties the backpack first and takes the rest from the station
+ok 60 - building empties the backpack first and takes the rest from the station
+  ---
+  duration_ms: 16.8885
+  type: 'test'
+  ...
+# Subtest: both sources together must cover the cost, and a refusal takes nothing
+ok 61 - both sources together must cover the cost, and a refusal takes nothing
+  ---
+  duration_ms: 9.4575
+  type: 'test'
+  ...
+# Subtest: research, upgrades and overclocking also use the backpack, and refuse without taking anything
+ok 62 - research, upgrades and overclocking also use the backpack, and refuse without taking anything
+  ---
+  duration_ms: 4.6239
+  type: 'test'
+  ...
+# Subtest: looted cores spent on a building count towards the first raid, hand-taken ones do not
+ok 63 - looted cores spent on a building count towards the first raid, hand-taken ones do not
+  ---
+  duration_ms: 42.7202
+  type: 'test'
+  ...
+# Subtest: loot is banked at the station, goods taken by hand stay in the backpack
+ok 64 - loot is banked at the station, goods taken by hand stay in the backpack
+  ---
+  duration_ms: 61.3519
+  type: 'test'
+  ...
+# Subtest: dropping or losing the backpack does not turn hand-taken goods into loot
+ok 65 - dropping or losing the backpack does not turn hand-taken goods into loot
+  ---
+  duration_ms: 134.8344
+  type: 'test'
+  ...
+# Subtest: a beacon kit carried by hand leaves no trace after it is deployed
+ok 66 - a beacon kit carried by hand leaves no trace after it is deployed
+  ---
+  duration_ms: 31.6105
+  type: 'test'
+  ...
+# Subtest: belts can only be handled from close by, and never beyond the weight limit
+ok 67 - belts can only be handled from close by, and never beyond the weight limit
+  ---
+  duration_ms: 3.1383
+  type: 'test'
+  ...
+# Subtest: putting goods on a belt keeps them spaced and in order until it is full
+ok 68 - putting goods on a belt keeps them spaced and in order until it is full
+  ---
+  duration_ms: 71.3893
+  type: 'test'
+  ...
+# Subtest: random handling neither creates nor destroys goods
+ok 69 - random handling neither creates nor destroys goods
+  ---
+  duration_ms: 529.8519
+  type: 'test'
+  ...
+# Subtest: machines take and give goods by hand, one slot per material
+ok 70 - machines take and give goods by hand, one slot per material
+  ---
+  duration_ms: 3.0485
+  type: 'test'
+  ...
+# Subtest: a blocked smelter product does not stop the other one
+ok 71 - a blocked smelter product does not stop the other one
+  ---
+  duration_ms: 146.0721
+  type: 'test'
+  ...
+# Subtest: a full slot at the belt head lets the next needed item through
+ok 72 - a full slot at the belt head lets the next needed item through
+  ---
+  duration_ms: 45.0221
+  type: 'test'
+  ...
+# Subtest: a machine names the item that blocks its belt and the one it is missing
+ok 73 - a machine names the item that blocks its belt and the one it is missing
+  ---
+  duration_ms: 28.2216
+  type: 'test'
+  ...
+# Subtest: a smelter waiting for coal names the scrap that blocks its belt
+ok 74 - a smelter waiting for coal names the scrap that blocks its belt
+  ---
+  duration_ms: 3.9164
+  type: 'test'
+  ...
+# Subtest: filter warnings follow the total including spares, and clear on thawed ground
+ok 75 - filter warnings follow the total including spares, and clear on thawed ground
+  ---
+  duration_ms: 704.1356
+  type: 'test'
+  ...
+# Subtest: far from thawed ground the evacuation warning comes earlier
+ok 76 - far from thawed ground the evacuation warning comes earlier
+  ---
+  duration_ms: 91.4871
+  type: 'test'
+  ...
+# Subtest: the way back leads to the nearest thawed ground, not always to the station
+ok 77 - the way back leads to the nearest thawed ground, not always to the station
+  ---
+  duration_ms: 247.1809
+  type: 'test'
+  ...
+# Subtest: the rig speeds up and brakes briefly, and stops dead at a wall
+ok 78 - the rig speeds up and brakes briefly, and stops dead at a wall
+  ---
+  duration_ms: 84.3791
+  type: 'test'
+  ...
+# Subtest: backpack, hand-taken goods and machine slots survive saving
+ok 79 - backpack, hand-taken goods and machine slots survive saving
+  ---
+  duration_ms: 171.647
+  type: 'test'
+  ...
+# Subtest: first times are kept once, and saves without them stay without
+ok 80 - first times are kept once, and saves without them stay without
+  ---
+  duration_ms: 110.6886
+  type: 'test'
+  ...
+# Subtest: the way back is estimated from distance and load
+ok 81 - the way back is estimated from distance and load
+  ---
+  duration_ms: 732.5606
+  type: 'test'
+  ...
+# Subtest: prepared scenarios start their own record at zero and name themselves
+ok 82 - prepared scenarios start their own record at zero and name themselves
+  ---
+  duration_ms: 2158.0581
+  type: 'test'
+  ...
+# Subtest: the escort lamp waits at the station until there is power
+ok 83 - the escort lamp waits at the station until there is power
+  ---
+  duration_ms: 1844.8263
+  type: 'test'
+  ...
+# Subtest: it lights the spot it is sent to, never the way there
+ok 84 - it lights the spot it is sent to, never the way there
+  ---
+  duration_ms: 319.3121
+  type: 'test'
+  ...
+# Subtest: it does not look behind walls
+ok 85 - it does not look behind walls
+  ---
+  duration_ms: 391.6259
+  type: 'test'
+  ...
+# Subtest: it holds its fire until the player has been discovered or shoots
+ok 86 - it holds its fire until the player has been discovered or shoots
+  ---
+  duration_ms: 574.3509
+  type: 'test'
+  ...
+# Subtest: one restart per trip, the bag stays, the next wreck is final
+ok 87 - one restart per trip, the bag stays, the next wreck is final
+  ---
+  duration_ms: 619.6439
+  type: 'test'
+  ...
+# Subtest: two or more: no lamp, more machines, the same strength each
+ok 88 - two or more: no lamp, more machines, the same strength each
+  ---
+  duration_ms: 90.3713
+  type: 'test'
+  ...
+# Subtest: raids come from as many sides as the size of the shift allows
+ok 89 - raids come from as many sides as the size of the shift allows
+  ---
+  duration_ms: 85.9394
+  type: 'test'
+  ...
+# Subtest: a new size takes effect with the next raid and is saved
+ok 90 - a new size takes effect with the next raid and is saved
+  ---
+  duration_ms: 241.8517
+  type: 'test'
+  ...
+# Subtest: crates hold more for a larger shift
+ok 91 - crates hold more for a larger shift
+  ---
+  duration_ms: 14.0632
+  type: 'test'
+  ...
+# Subtest: the simulation carries several players
+ok 92 - the simulation carries several players
+  ---
+  duration_ms: 176.7225
+  type: 'test'
+  ...
+# Subtest: every point of interest is reachable on 60 seeds
+ok 93 - every point of interest is reachable on 60 seeds
+  ---
+  duration_ms: 521.0289
+  type: 'test'
+  ...
+# Subtest: starter line works once the gap is filled, at the stated rate
+ok 94 - starter line works once the gap is filled, at the stated rate
+  ---
+  duration_ms: 881.5307
+  type: 'test'
+  ...
+# Subtest: a saturated belt carries about 4.6 items per second and nothing is lost
+ok 95 - a saturated belt carries about 4.6 items per second and nothing is lost
+  ---
+  duration_ms: 1112.3946
+  type: 'test'
+  ...
+# Subtest: junction keeps crossing lines apart, sorter splits by item
+ok 96 - junction keeps crossing lines apart, sorter splits by item
+  ---
+  duration_ms: 160.5614
+  type: 'test'
+  ...
+# Subtest: unloader reserve stops automation from draining construction stock
+ok 97 - unloader reserve stops automation from draining construction stock
+  ---
+  duration_ms: 655.9355
+  type: 'test'
+  ...
+# Subtest: dragging a belt crosses with a junction and branches with a router
+ok 98 - dragging a belt crosses with a junction and branches with a router
+  ---
+  duration_ms: 26.0376
+  type: 'test'
+  ...
+# Subtest: building rules: contaminated land, nodes, ore, refunds
+ok 99 - building rules: contaminated land, nodes, ore, refunds
+  ---
+  duration_ms: 18.2115
+  type: 'test'
+  ...
+# Subtest: beacon: deploy, claim, stabilise, relapse shuts the zone down
+ok 100 - beacon: deploy, claim, stabilise, relapse shuts the zone down
+  ---
+  duration_ms: 1837.0533
+  type: 'test'
+  ...
+# Subtest: raid: looting, weight limit, banking, death drops the bag and it can be recovered
+ok 101 - raid: looting, weight limit, banking, death drops the bag and it can be recovered
+  ---
+  duration_ms: 119.978
+  type: 'test'
+  ...
+# Subtest: air runs out, filters extend it, then health drops
+ok 102 - air runs out, filters extend it, then health drops
+  ---
+  duration_ms: 259.5072
+  type: 'test'
+  ...
+# Subtest: enemy preferences: runners bite belts, brutes go for turrets
+ok 103 - enemy preferences: runners bite belts, brutes go for turrets
+  ---
+  duration_ms: 215.4276
+  type: 'test'
+  ...
+# Subtest: armour makes piercing ammo matter
+ok 104 - armour makes piercing ammo matter
+  ---
+  duration_ms: 1.5502
+  type: 'test'
+  ...
+# Subtest: save and load round-trips and keeps running
+ok 105 - save and load round-trips and keeps running
+  ---
+  duration_ms: 860.4571
+  type: 'test'
+  ...
+# Subtest: deploying next to a living boss enrages it, and arc turrets can still win the holdout
+ok 106 - deploying next to a living boss enrages it, and arc turrets can still win the holdout
+  ---
+  duration_ms: 2195.8064
+  type: 'test'
+  ...
+# Subtest: unloader keeps building materials in reserve by default but not intermediates
+ok 107 - unloader keeps building materials in reserve by default but not intermediates
+  ---
+  duration_ms: 1.5149
+  type: 'test'
+  ...
+# Subtest: kit assembler keeps one spare and leaves the rest of the materials alone
+ok 108 - kit assembler keeps one spare and leaves the rest of the materials alone
+  ---
+  duration_ms: 718.034
+  type: 'test'
+  ...
+# Subtest: every instrument is computed, finite and within full scale
+ok 109 - every instrument is computed, finite and within full scale
+  ---
+  duration_ms: 3139.3523
+  type: 'test'
+  ...
+# Subtest: all scenes play for two minutes without a stray note, and a claim starts the thaw at once
+ok 110 - all scenes play for two minutes without a stray note, and a claim starts the thaw at once
+  ---
+  duration_ms: 1104.4659
+  type: 'test'
+  ...
+# Subtest: another game does not count as a claim, and a page that slept does not play the missed bars
+ok 111 - another game does not count as a claim, and a page that slept does not play the missed bars
+  ---
+  duration_ms: 131.2611
+  type: 'test'
+  ...
+# Subtest: the score hears only machines the player can see
+ok 112 - the score hears only machines the player can see
+  ---
+  duration_ms: 2.319
+  type: 'test'
+  ...
+# Subtest: field music switches songs after a claim and rests between tracks
+ok 113 - field music switches songs after a claim and rests between tracks
+  ---
+  duration_ms: 167.6238
+  type: 'test'
+  ...
+# Subtest: crossing frost leaves note timing intact through a takeover, song change and return
+ok 114 - crossing frost leaves note timing intact through a takeover, song change and return
+  ---
+  duration_ms: 685.6494
+  type: 'test'
+  ...
+# Subtest: four full scores, three distinct early arrangements and no premature thaw
+ok 115 - four full scores, three distinct early arrangements and no premature thaw
+  ---
+  duration_ms: 44.8222
+  type: 'test'
+  ...
+# Subtest: rapid zone changes anchor each ramp at the current gain, with and without cancelAndHold
+ok 116 - rapid zone changes anchor each ramp at the current gain, with and without cancelAndHold
+  ---
+  duration_ms: 29.3076
+  type: 'test'
+  ...
+# Subtest: seed 1337 can be finished from a fresh start without cheats
+ok 117 - seed 1337 can be finished from a fresh start without cheats
+  ---
+  duration_ms: 17106.3876
+  type: 'test'
+  ...
+# Subtest: seed 42 can be finished from a fresh start without cheats
+ok 118 - seed 42 can be finished from a fresh start without cheats
+  ---
+  duration_ms: 16058.2295
+  type: 'test'
+  ...
+# Subtest: seed 7 can be finished from a fresh start without cheats
+ok 119 - seed 7 can be finished from a fresh start without cheats
+  ---
+  duration_ms: 16246.6741
+  type: 'test'
+  ...
+# Subtest: flags.js defaults DEV to true for dev build and unit tests
+ok 120 - flags.js defaults DEV to true for dev build and unit tests
+  ---
+  duration_ms: 0.8692
+  type: 'test'
+  ...
+# Subtest: ui.js fixes settings volume handler and guards developer hooks behind DEV
+ok 121 - ui.js fixes settings volume handler and guards developer hooks behind DEV
+  ---
+  duration_ms: 1.9085
+  type: 'test'
+  ...
+# Subtest: style.css hides cursor during dive, ride, and disembark
+ok 122 - style.css hides cursor during dive, ride, and disembark
+  ---
+  duration_ms: 0.8234
+  type: 'test'
+  ...
+# Subtest: Sim.load preserves cheat/tune in dev mode and guards release cleanup behind !DEV
+ok 123 - Sim.load preserves cheat/tune in dev mode and guards release cleanup behind !DEV
+  ---
+  duration_ms: 23.5694
+  type: 'test'
+  ...
+# Subtest: HUD ratio is independent of zoom, with a small window floor
+ok 124 - HUD ratio is independent of zoom, with a small window floor
+  ---
+  duration_ms: 0.44
+  type: 'test'
+  ...
+# Subtest: all eight belt turns follow the painted quarter circle, merges keep their lane
+ok 125 - all eight belt turns follow the painted quarter circle, merges keep their lane
+  ---
+  duration_ms: 9.4734
+  type: 'test'
+  ...
+# Subtest: anchor adapter sends ordered points to the simulator and respects rejection
+ok 126 - anchor adapter sends ordered points to the simulator and respects rejection
+  ---
+  duration_ms: 0.2849
+  type: 'test'
+  ...
+# Subtest: belt preview and placement require routeVia even without anchors
+ok 127 - belt preview and placement require routeVia even without anchors
+  ---
+  duration_ms: 0.3991
+  type: 'test'
+  ...
+# Subtest: target overlay distinguishes an obstruction from the goal and drops stale IDs
+ok 128 - target overlay distinguishes an obstruction from the goal and drops stale IDs
+  ---
+  duration_ms: 2.1058
+  type: 'test'
+  ...
+# Subtest: both turret types ignore zero, dead, absent and unseen targets
+ok 129 - both turret types ignore zero, dead, absent and unseen targets
+  ---
+  duration_ms: 0.8492
+  type: 'test'
+  ...
+# Subtest: hunt lines stop at the last sighting and disappear during search
+ok 130 - hunt lines stop at the last sighting and disappear during search
+  ---
+  duration_ms: 0.2805
+  type: 'test'
+  ...
+# Subtest: build times follow the agreed values
+ok 131 - build times follow the agreed values
+  ---
+  duration_ms: 3.099
+  type: 'test'
+  ...
+# Subtest: a shot wakes sleepers within earshot, but not beyond it, nor the boss
+ok 132 - a shot wakes sleepers within earshot, but not beyond it, nor the boss
+  ---
+  duration_ms: 215.9359
+  type: 'test'
+  ...
+# Subtest: raiders at the base turn round for a few seconds, brutes and the holdout crowd do not
+ok 133 - raiders at the base turn round for a few seconds, brutes and the holdout crowd do not
+  ---
+  duration_ms: 195.4721
+  type: 'test'
+  ...
+# Subtest: from thawed ground a shot does not call something that would turn back at once
+ok 134 - from thawed ground a shot does not call something that would turn back at once
+  ---
+  duration_ms: 21.4606
+  type: 'test'
+  ...
+# Subtest: searching a crate is heard again and again, a safe differently
+ok 135 - searching a crate is heard again and again, a safe differently
+  ---
+  duration_ms: 58.1712
+  type: 'test'
+  ...
+# Subtest: using up a spare filter is a sound, not a message
+ok 136 - using up a spare filter is a sound, not a message
+  ---
+  duration_ms: 13.1796
+  type: 'test'
+  ...
+# Subtest: the filter upgrade is kept for growth between runs
+ok 137 - the filter upgrade is kept for growth between runs
+  ---
+  duration_ms: 16.9333
+  type: 'test'
+  ...
+# Subtest: drones repair what is damaged within range, one each
+ok 138 - drones repair what is damaged within range, one each
+  ---
+  duration_ms: 186.5962
+  type: 'test'
+  ...
+# Subtest: plans come before scratches, but not before something close to breaking
+ok 139 - plans come before scratches, but not before something close to breaking
+  ---
+  duration_ms: 128.8935
+  type: 'test'
+  ...
+# Subtest: a drone lets go of a scratch once something can be built
+ok 140 - a drone lets go of a scratch once something can be built
+  ---
+  duration_ms: 70.9461
+  type: 'test'
+  ...
+# Subtest: a drone takes finds home, counts them as salvage and is gone meanwhile
+ok 141 - a drone takes finds home, counts them as salvage and is gone meanwhile
+  ---
+  duration_ms: 205.3577
+  type: 'test'
+  ...
+# Subtest: with every drone away nothing is built, and nothing more can be sent
+ok 142 - with every drone away nothing is built, and nothing more can be sent
+  ---
+  duration_ms: 53.289
+  type: 'test'
+  ...
+# Subtest: goods picked up by hand only go when asked for, and do not count as salvage
+ok 143 - goods picked up by hand only go when asked for, and do not count as salvage
+  ---
+  duration_ms: 48.1933
+  type: 'test'
+  ...
+# Subtest: a building drone called away puts its plan back in line; goods in the air survive saving
+ok 144 - a building drone called away puts its plan back in line; goods in the air survive saving
+  ---
+  duration_ms: 113.6767
+  type: 'test'
+  ...
+# Subtest: a blueprint keeps places, directions and settings, and turns
+ok 145 - a blueprint keeps places, directions and settings, and turns
+  ---
+  duration_ms: 52.694
+  type: 'test'
+  ...
+# Subtest: a paste skips what is taken and leaves it alone
+ok 146 - a paste skips what is taken and leaves it alone
+  ---
+  duration_ms: 38.9689
+  type: 'test'
+  ...
+# Subtest: a selection is taken down at once, except what is out of reach
+ok 147 - a selection is taken down at once, except what is out of reach
+  ---
+  duration_ms: 2.5978
+  type: 'test'
+  ...
+# Subtest: the flashlight opens fifty degrees, and the lamp fires at nothing outside the light
+ok 148 - the flashlight opens fifty degrees, and the lamp fires at nothing outside the light
+  ---
+  duration_ms: 799.3813
+  type: 'test'
+  ...
+# Subtest: the escort lamp never lights anything further than ten tiles from the player
+ok 149 - the escort lamp never lights anything further than ten tiles from the player
+  ---
+  duration_ms: 376.1801
+  type: 'test'
+  ...
+# Subtest: filters come back at five seconds per second
+ok 150 - filters come back at five seconds per second
+  ---
+  duration_ms: 873.609
+  type: 'test'
+  ...
+# Subtest: a blow pushes the rig away and says which side it came from
+ok 151 - a blow pushes the rig away and says which side it came from
+  ---
+  duration_ms: 239.2307
+  type: 'test'
+  ...
+# Subtest: machine guns ignore a blackout and go dark when empty, arc towers the other way round
+ok 152 - machine guns ignore a blackout and go dark when empty, arc towers the other way round
+  ---
+  duration_ms: 81.1734
+  type: 'test'
+  ...
+# Subtest: explored ground keeps its shape only
+ok 153 - explored ground keeps its shape only
+  ---
+  duration_ms: 68.525
+  type: 'test'
+  ...
+# Subtest: saves of earlier versions take over the new defaults, not hand-set values
+ok 154 - saves of earlier versions take over the new defaults, not hand-set values
+  ---
+  duration_ms: 70.8047
+  type: 'test'
+  ...
+# Subtest: a ring of alloy wall keeps every kind out until a wall is broken
+ok 155 - a ring of alloy wall keeps every kind out until a wall is broken
+  ---
+  duration_ms: 4773.881
+  type: 'test'
+  ...
+# Subtest: shoving does not push anybody through a wall
+ok 156 - shoving does not push anybody through a wall
+  ---
+  duration_ms: 522.7401
+  type: 'test'
+  ...
+# Subtest: they walk round a wall with an opening and leave it alone
+ok 157 - they walk round a wall with an opening and leave it alone
+  ---
+  duration_ms: 203.4763
+  type: 'test'
+  ...
+# Subtest: a crowd gets through a gate one tile wide without jamming or touching the wall
+ok 158 - a crowd gets through a gate one tile wide without jamming or touching the wall
+  ---
+  duration_ms: 1744.1084
+  type: 'test'
+  ...
+# Subtest: out of sight they go round rock to the last known place, not to where the player is now
+ok 159 - out of sight they go round rock to the last known place, not to where the player is now
+  ---
+  duration_ms: 27.3281
+  type: 'test'
+  ...
+# Subtest: belts are walked across, machines are not; the player still passes everything
+ok 160 - belts are walked across, machines are not; the player still passes everything
+  ---
+  duration_ms: 32.6028
+  type: 'test'
+  ...
+# Subtest: hiding inside the station does not leave them standing about
+ok 161 - hiding inside the station does not leave them standing about
+  ---
+  duration_ms: 56.9536
+  type: 'test'
+  ...
+# Subtest: whatever is caught inside a building gets out, or breaks free
+ok 162 - whatever is caught inside a building gets out, or breaks free
+  ---
+  duration_ms: 661.7672
+  type: 'test'
+  ...
+# Subtest: flow fields stay correct with dear steps
+ok 163 - flow fields stay correct with dear steps
+  ---
+  duration_ms: 9.1016
+  type: 'test'
+  ...
+# Subtest: a machine gun keeps its target until it is down
+ok 164 - a machine gun keeps its target until it is down
+  ---
+  duration_ms: 27.1745
+  type: 'test'
+  ...
+# Subtest: whatever is tearing down a building comes first
+ok 165 - whatever is tearing down a building comes first
+  ---
+  duration_ms: 8.2858
+  type: 'test'
+  ...
+# Subtest: plain rounds go to what they can hurt, piercing rounds to the heavy one
+ok 166 - plain rounds go to what they can hurt, piercing rounds to the heavy one
+  ---
+  duration_ms: 20.9088
+  type: 'test'
+  ...
+# Subtest: no round is spent on something already down
+ok 167 - no round is spent on something already down
+  ---
+  duration_ms: 8.2553
+  type: 'test'
+  ...
+# Subtest: the arc tower starts where it reaches the most
+ok 168 - the arc tower starts where it reaches the most
+  ---
+  duration_ms: 1.6647
+  type: 'test'
+  ...
+# Subtest: one machine in ten stays away, however small the groups are
+ok 169 - one machine in ten stays away, however small the groups are
+  ---
+  duration_ms: 15.7312
+  type: 'test'
+  ...
+# Subtest: raids are thinned once, no matter how often their size is estimated
+ok 170 - raids are thinned once, no matter how often their size is estimated
+  ---
+  duration_ms: 31.8437
+  type: 'test'
+  ...
+# Subtest: a seed keeps its layout, its boss and its fixed guards
+ok 171 - a seed keeps its layout, its boss and its fixed guards
+  ---
+  duration_ms: 84.5823
+  type: 'test'
+  ...
+# Subtest: routeVia passes every corner in order and never touches itself
+ok 172 - routeVia passes every corner in order and never touches itself
+  ---
+  duration_ms: 4.3389
+  type: 'test'
+  ...
+# Subtest: routeVia without corners is the plain route, repeated points count once
+ok 173 - routeVia without corners is the plain route, repeated points count once
+  ---
+  duration_ms: 8.1046
+  type: 'test'
+  ...
+# Subtest: routeVia refuses corners on buildings, plans, rock, frozen ground and its own line
+ok 174 - routeVia refuses corners on buildings, plans, rock, frozen ground and its own line
+  ---
+  duration_ms: 2.8821
+  type: 'test'
+  ...
+# Subtest: routeVia joins machines and takes the other way round when the first leg is in the way
+ok 175 - routeVia joins machines and takes the other way round when the first leg is in the way
+  ---
+  duration_ms: 91.3021
+  type: 'test'
+  ...
+# Subtest: the flashlight shows a fan in front, stopped by walls
+ok 176 - the flashlight shows a fan in front, stopped by walls
+  ---
+  duration_ms: 138.9811
+  type: 'test'
+  ...
+# Subtest: explored ground is remembered, machines in it are not
+ok 177 - explored ground is remembered, machines in it are not
+  ---
+  duration_ms: 437.9415
+  type: 'test'
+  ...
+# Subtest: station lamps come on with power, bridge a short gap and go out in a blackout
+ok 178 - station lamps come on with power, bridge a short gap and go out in a blackout
+  ---
+  duration_ms: 150.064
+  type: 'test'
+  ...
+# Subtest: turrets see and hit only what stands in their own fan
+ok 179 - turrets see and hit only what stands in their own fan
+  ---
+  duration_ms: 444.6029
+  type: 'test'
+  ...
+# Subtest: the first strike out of the dark is wound up, later ones are not
+ok 180 - the first strike out of the dark is wound up, later ones are not
+  ---
+  duration_ms: 254.8617
+  type: 'test'
+  ...
+# Subtest: raids are not announced and keep no fixed rhythm
+ok 181 - raids are not announced and keep no fixed rhythm
+  ---
+  duration_ms: 40.7202
+  type: 'test'
+  ...
+# Subtest: saves keep the explored map; older saves get turrets that face the gates
+ok 182 - saves keep the explored map; older saves get turrets that face the gates
+  ---
+  duration_ms: 444.4706
+  type: 'test'
+  ...
+# Subtest: a newcomer can finish the opening by flashlight
+ok 183 - a newcomer can finish the opening by flashlight
+  ---
+  duration_ms: 685.7405
+  type: 'test'
+  ...
+# Subtest: a warning that was broken off is given again
+ok 184 - a warning that was broken off is given again
+  ---
+  duration_ms: 120.2995
+  type: 'test'
+  ...
+# Subtest: the arc tower does not chain out of its fan
+ok 185 - the arc tower does not chain out of its fan
+  ---
+  duration_ms: 52.8912
+  type: 'test'
+  ...
+# Subtest: the build tools say nothing about ground nobody has seen
+ok 186 - the build tools say nothing about ground nobody has seen
+  ---
+  duration_ms: 22.2126
+  type: 'test'
+  ...
+# Subtest: the volley of the heat well is heard coming out of the dark
+ok 187 - the volley of the heat well is heard coming out of the dark
+  ---
+  duration_ms: 58.7105
+  type: 'test'
+  ...
+# Subtest: blind side is visible within the foot circle but walls still block sight and first swings still warn
+ok 188 - blind side is visible within the foot circle but walls still block sight and first swings still warn
+  ---
+  duration_ms: 25.114
+  type: 'test'
+  ...
+# Subtest: chart does not record a point behind a solid partition at close range
+ok 189 - chart does not record a point behind a solid partition at close range
+  ---
+  duration_ms: 3.9183
+  type: 'test'
+  ...
+# Subtest: semi-auto trigger, 280 ms lockout, dry fire and 1.3 s partial reload
+ok 190 - semi-auto trigger, 280 ms lockout, dry fire and 1.3 s partial reload
+  ---
+  duration_ms: 163.3769
+  type: 'test'
+  ...
+# Subtest: first upgrade requires district one, held fire and partial box in rifle
+ok 191 - first upgrade requires district one, held fire and partial box in rifle
+  ---
+  duration_ms: 37.919
+  type: 'test'
+  ...
+# Subtest: migration converts spare boxes once and conserves loaded rounds for each rig
+ok 192 - migration converts spare boxes once and conserves loaded rounds for each rig
+  ---
+  duration_ms: 115.252
+  type: 'test'
+  ...
+# Subtest: walk, load, sprint, sprint noise, fallback and distance warning
+ok 193 - walk, load, sprint, sprint noise, fallback and distance warning
+  ---
+  duration_ms: 27.9228
+  type: 'test'
+  ...
+# Subtest: truck lights and cues follow the opening clock
+ok 194 - truck lights and cues follow the opening clock
+  ---
+  duration_ms: 172.4706
+  type: 'test'
+  ...
+# Subtest: dry trigger clicks once, never wakes an enemy or spends a round
+ok 195 - dry trigger clicks once, never wakes an enemy or spends a round
+  ---
+  duration_ms: 66.5614
+  type: 'test'
+  ...
+# Subtest: rig stays in the cab opening until the step down, sound precedes control
+ok 196 - rig stays in the cab opening until the step down, sound precedes control
+  ---
+  duration_ms: 153.9544
+  type: 'test'
+  ...
+# Subtest: depot fills up to ten whole boxes of spare rounds and never overdraws
+ok 197 - depot fills up to ten whole boxes of spare rounds and never overdraws
+  ---
+  duration_ms: 82.1417
+  type: 'test'
+  ...
+# Subtest: scenario 0 runs three minutes with sane state
+ok 198 - scenario 0 runs three minutes with sane state
+  ---
+  duration_ms: 763.0373
+  type: 'test'
+  ...
+# Subtest: scenario 1 runs three minutes with sane state
+ok 199 - scenario 1 runs three minutes with sane state
+  ---
+  duration_ms: 1605.9427
+  type: 'test'
+  ...
+# Subtest: scenario 2 runs three minutes with sane state
+ok 200 - scenario 2 runs three minutes with sane state
+  ---
+  duration_ms: 2782.8943
+  type: 'test'
+  ...
+# Subtest: scenario 3 runs three minutes with sane state
+ok 201 - scenario 3 runs three minutes with sane state
+  ---
+  duration_ms: 2439.9301
+  type: 'test'
+  ...
+# Subtest: random commands never corrupt the state
+ok 202 - random commands never corrupt the state
+  ---
+  duration_ms: 16761.9523
+  type: 'test'
+  ...
+# Subtest: a guided run starts with one building and no factory panels
+ok 203 - a guided run starts with one building and no factory panels
+  ---
+  duration_ms: 39.2831
+  type: 'test'
+  ...
+# Subtest: every objective opens a few buildings, and all that need no research are open before the first raid
+ok 204 - every objective opens a few buildings, and all that need no research are open before the first raid
+  ---
+  duration_ms: 24.7965
+  type: 'test'
+  ...
+# Subtest: other ways into the game hide nothing
+ok 205 - other ways into the game hide nothing
+  ---
+  duration_ms: 910.2018
+  type: 'test'
+  ...
+# Subtest: first stage: walk over the plates, open the backpack, then the belt is next
+ok 206 - first stage: walk over the plates, open the backpack, then the belt is next
+  ---
+  duration_ms: 25.1576
+  type: 'test'
+  ...
+# Subtest: skipping opens everything and removes the steps, and both survive a save
+ok 207 - skipping opens everything and removes the steps, and both survive a save
+  ---
+  duration_ms: 29.322
+  type: 'test'
+  ...
+# Subtest: a complete guided run is winnable, its stages only move forward and never ask for something closed
+ok 208 - a complete guided run is winnable, its stages only move forward and never ask for something closed
+  ---
+  duration_ms: 11793.7239
+  type: 'test'
+  ...
+# Subtest: beam dwell, initial relay, flank and loss of contact do not track through walls
+ok 209 - beam dwell, initial relay, flank and loss of contact do not track through walls
+  ---
+  duration_ms: 99.5235
+  type: 'test'
+  ...
+# Subtest: a sound behind a wall gives a fixed position only
+ok 210 - a sound behind a wall gives a fixed position only
+  ---
+  duration_ms: 40.109
+  type: 'test'
+  ...
+# Subtest: a spitter telegraphs for 1.5 s then moves laterally
+ok 211 - a spitter telegraphs for 1.5 s then moves laterally
+  ---
+  duration_ms: 27.5406
+  type: 'test'
+  ...
+# Subtest: exposed belts and powered guns can divert a hunt
+ok 212 - exposed belts and powered guns can divert a hunt
+  ---
+  duration_ms: 2.5692
+  type: 'test'
+  ...
+# Subtest: well gates release once at both thresholds, even over a save
+ok 213 - well gates release once at both thresholds, even over a save
+  ---
+  duration_ms: 32.2781
+  type: 'test'
+  ...
+# Subtest: both greenhouse routes, well service ring and salvage sites remain accessible
+ok 214 - both greenhouse routes, well service ring and salvage sites remain accessible
+  ---
+  duration_ms: 32.1785
+  type: 'test'
+  ...
+# Subtest: sealed yard: relay, forge, runners and crates are close to the spawn point and reachable
+ok 215 - sealed yard: relay, forge, runners and crates are close to the spawn point and reachable
+  ---
+  duration_ms: 619.969
+  type: 'test'
+  ...
+# Subtest: the full loop works by hand: walk, install, defend, claim, stabilise
+ok 216 - the full loop works by hand: walk, install, defend, claim, stabilise
+  ---
+  duration_ms: 6205.527
+  type: 'test'
+  ...
+# Subtest: losing the relay freezes the yard again and a spare kit is waiting
+ok 217 - losing the relay freezes the yard again and a spare kit is waiting
+  ---
+  duration_ms: 160.9042
+  type: 'test'
+  ...
+# Subtest: a lost claim can be retried from the gate
+ok 218 - a lost claim can be retried from the gate
+  ---
+  duration_ms: 1873.8321
+  type: 'test'
+  ...
+# Subtest: stabilised yard: the salvager line reaches the works
+ok 219 - stabilised yard: the salvager line reaches the works
+  ---
+  duration_ms: 592.6601
+  type: 'test'
+  ...
+# Subtest: saving keeps the yard layout, the full map stays untouched
+ok 220 - saving keeps the yard layout, the full map stays untouched
+  ---
+  duration_ms: 1310.49
+  type: 'test'
+  ...
+1..220
+# tests 220
+# suites 0
+# pass 220
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 29364.2561
+dist/index.html 9429 KB
+output/First-Shift-v0.4.3-admin.html
+output/First-Shift-v0.4.3.html (release) 9413 KB
+belt checks passed, routeVia: function
+v043 ok
+opening ok
+arrive ok
+ok
+release-smoke ok
+v0.4.3 integrated checks passed

@@ -45,10 +45,10 @@ test('field music switches songs after a claim and rests between tracks', () => 
   assert.ok(step(9).length > 8);
   const start = 9 + 32 * 60 / 66 + 0.01;
   assert.ok(step(start).includes(warm));
-  const end = start + 80 * 60 / 72 + 0.04;
+  const end = start + 144 * 60 / 72 + 0.04;
   assert.deepEqual(step(end), []);
-  assert.deepEqual(step(end + 11.99), []);
-  assert.ok(step(end + 12).includes(pluck));
+  assert.deepEqual(step(end + 19.99), []);
+  assert.ok(step(end + 45).includes(pluck));
 });
 test('crossing frost leaves note timing intact through a takeover, song change and return', () => {
   function render(cross) {
@@ -64,4 +64,48 @@ test('crossing frost leaves note timing intact through a takeover, song change a
   const baseline = render(false);
   assert.ok(baseline.some(([t]) => t > 40));
   assert.deepEqual(render(true), baseline);
+});
+
+import { createShiftScore, scores, trackNames } from '../src/tracks.js';
+
+test('four full scores, three distinct early arrangements and no premature thaw', () => {
+  assert.equal(trackNames.length,4);
+  for (const s of scores) {
+    assert.ok(s.length>110 && s.length<130);
+    assert.ok(s.notes.at(-1).time>s.length-4);
+    assert.ok(s.notes.every(({time,midi,level})=>time<s.length && midi>0 && Number.isFinite(level)));
+  }
+  const c=fakeContext(), tick=createShiftScore(c,{},c.createGain(),{},5);
+  const play = time => {
+    c.currentTime=time;
+    const before=c.log.length;
+    tick({world:1,mode:'home',claims:0});
+    return c.log.slice(before).map(q=>q.buffer.data[0].length);
+  };
+  let time=0;
+  for(const i of [0,2,3,0]) {
+    const durations={key:2.7,glass:3.2,round:2.9,pluck:1.25,warm:3.94};
+    const expected=scores[i].notes.filter(n=>n.time<=.095).map(n=>Math.ceil(22050*durations[n.voice]));
+    assert.deepEqual(play(time),expected,trackNames[i]);
+    time+=scores[i].length+.04;
+    assert.deepEqual(play(time),[]);
+    assert.deepEqual(play(time+19.999),[]);
+    time+=45;
+  }
+});
+test('rapid zone changes anchor each ramp at the current gain, with and without cancelAndHold', () => {
+  for (const modern of [true,false]) {
+    const c=fakeContext(), gains=[], make=c.createGain;
+    c.createGain=()=>{ const n=make(); gains.push(n.gain); return n; };
+    const tick=createShiftScore(c,{},make(),{},5), zone=gains[2], calls=[];
+    if(modern) zone.cancelAndHoldAtTime=t=>calls.push(['hold',t]);
+    else zone.cancelScheduledValues=t=>calls.push(['cancel',t]);
+    zone.setValueAtTime=(v,t)=>calls.push(['set',v,t]);
+    zone.linearRampToValueAtTime=(v,t)=>calls.push(['ramp',v,t]);
+    for(const [t,now,end,seconds] of [[0,1,0,4],[1,.75,1,2.5],[2,.85,0,4],[7,0,1,2.5]]) {
+      calls.length=0; zone.value=now;c.currentTime=t;
+      tick({world:1,mode:end?'home':'frozen',claimed:!!end});
+      assert.deepEqual(calls,[[modern?'hold':'cancel',t],['set',now,t],['ramp',end,t+seconds]]);
+    }
+  }
 });

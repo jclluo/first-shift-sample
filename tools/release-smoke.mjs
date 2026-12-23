@@ -1,4 +1,4 @@
-// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.2.html).
+// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.3.html).
 // Does not rely on window.FL or ?state= because both are stripped in --release.
 import assert from 'node:assert/strict';
 import { open, sleep } from './browser.mjs';
@@ -9,7 +9,7 @@ import { Sim } from '../src/sim.js';
 import { TUNE_DEF } from '../src/data.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const htmlPath = join(root, 'output', 'First-Shift-v0.4.2.html');
+const htmlPath = join(root, 'output', 'First-Shift-v0.4.3.html');
 
 assert.ok(existsSync(htmlPath), 'Missing release build: run `node build.mjs --release` first');
 const html = readFileSync(htmlPath, 'utf8');
@@ -21,7 +21,7 @@ assert.ok(!html.includes('d_killall') && !html.includes('d_treset'), 'release bu
 const url = pathToFileURL(htmlPath).href;
 const b = await open(url + '?state=2', { waitForGame: false });
 try {
-  await b.waitFor('!document.getElementById("modal").hidden && document.getElementById("modal").classList.contains("start")', 'start modal');
+  await b.waitFor('document.getElementById("modal")?.hidden === false && document.getElementById("modal").classList.contains("start")', 'start modal');
   // 1. No window.FL and ?state=2 ignored
   assert.equal(await b.js('typeof window.FL'), 'undefined', 'window.FL must not exist in release');
   assert.equal(await b.js('document.getElementById("modal").classList.contains("start")'), true, '?state=2 must be ignored');
@@ -74,7 +74,7 @@ try {
   const dirtyJson = dirty.serialize();
   await b.js(`localStorage.setItem("first-shift-save-v037-study", ${JSON.stringify(dirtyJson)})`);
   await b.send('Page.navigate', { url });
-  await b.waitFor('!document.getElementById("modal").hidden && !!document.querySelector("[data-act=continue]")', 'start modal with continue');
+  await b.waitFor('document.getElementById("modal")?.hidden === false && !!document.querySelector("[data-act=continue]")', 'start modal with continue');
   await b.js('document.querySelector("[data-act=continue]").click()');
   await b.waitFor('document.body.classList.contains("dive") || document.getElementById("modal").hidden', 'continue dive');
   if (await b.js('document.body.classList.contains("dive")')) await b.press('KeyZ');

@@ -94,6 +94,9 @@ export const ENEMY = named({
   boss:    { hp: 2600, spd: 1.7, dmg: 45, cd: 1.2, range: 1.4, armor: 5, r: 1.1, cost: 99, c: '#ff2fd0' },
 }, COPY.enemies);
 
+// Steps a hostile machine would rather walk than break through one tile of this. Open ground and belts cost 1. Whole numbers below 32.
+export const DETOUR = { wall: 24, solid: 10 };
+
 export const ZONES = [
   { rect: [[0, 0, 42, 72]],  adj: [1, 2],    drain: 0,   claimed: true },
   { rect: [[42, 0, 43, 36]], adj: [0, 2, 3], drain: 1.0, pad: [62, 11],  nests: [[79, 6]],
@@ -202,6 +205,7 @@ export const TUNE_DEF = {
   turretDmg:    [1, 0.1, 10, 0.1,   '炮塔伤害'],
   enemyHp:      [1, 0.1, 5, 0.1,    '拆除机机身'],
   enemySpeed:   [1, 0.2, 3, 0.1,    '拆除机速度'],
+  foeCount:     [0.9, 0.1, 2, 0.05, '拆除机数量'],
   helperLight:  [4, 2, 12, 0.5,     '护航浮灯照明半径 (格)'],
   helperReach:  [6, 2, 24, 1,       '护航浮灯离人距离 (格)'],
   helperRescue: [1, 0, 5, 1,        '护航浮灯重启次数'],

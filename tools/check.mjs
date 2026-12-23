@@ -207,8 +207,157 @@ async function lamp() {
 }
 // --only=loop,crew runs just these parts, so that independent parts can run side by side.
 const stills = () => Promise.all([campaign(), still(2, '05-stabilised.png', 1600, 900, 1, 2500), still(0, '07-sealed-1366x768.png', 1366, 768, 1, 1500), still(2, '08-stabilised-1080p-2x.png', 1920, 1080, 2, 3000)]);
-const parts = { opening, arrive, dark, lamp, loop, guided, works, crew, tools, stills }, only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+async function checkDragHud(b, width) {
+  const [hint, crew] = await b.js(`['hint','crew'].map(id=>{
+    const el=document.getElementById(id), r=el.getBoundingClientRect();
+    return {id, text:el.innerText, visible:el.checkVisibility({opacityProperty:true,visibilityProperty:true}),
+      left:r.left, right:r.right, top:r.top, bottom:r.bottom, height:innerHeight};
+  })`);
+  assert.match(hint.text, /C 固定拐点/);
+  for (const r of [hint,crew]) {
+    assert.ok(r.visible && r.text && r.left>=0 && r.top>=0 && r.right<=width && r.bottom<=r.height &&
+      r.right>r.left && r.bottom>r.top, 'hidden or clipped at '+width+': '+JSON.stringify(r));
+  }
+  const dx = Math.min(hint.right,crew.right)-Math.max(hint.left,crew.left);
+  const dy = Math.min(hint.bottom,crew.bottom)-Math.max(hint.top,crew.top);
+  assert.ok(dx<=0 || dy<=0, '#hint overlaps #crew at '+width+' by '+dy.toFixed(1)+'px vertically');
+}
+
+// A paused overlay fixture after the save checks. The gun chooses its own
+// target. Pin a second machine's immediate and final targets for the renderer.
+async function checkTargets(b, shot) {
+  const locked = await b.js(`(()=>{
+    const s=FL.sim;
+    FL.paused=true; FL.over.hit=true; FL.zoom=0;
+    Object.assign(s.cheat,{reveal:true,noWaves:true});
+    Object.assign(s.player,{x:24.5,y:47.5});
+    Object.assign(FL.cam,{x:24.5,y:47.1,z:1.9});
+    s.enemies=[]; s.fx=[];
+    const gun=s.put('gun',22,48,0), walls=[];
+    for(let y=45;y<=51;y++) if(y!==48) walls.push(s.put('wall',25,y));
+    const runner=s.spawnEnemy('runner',28.5,48.5,'wave');
+    s.updGun(gun,1/60);
+    runner.hit=0;
+    const brute=s.spawnEnemy('brute',26.6,50.5,'wave');
+    Object.assign(brute,{tg:walls.find(w=>w.y===50).id,pick:gun.id,bit:s.t});
+    s.fx=[];
+    return gun.tg===runner.id && runner.hp>0 && s.sighted(runner) && s.sighted(brute);
+  })()`);
+  assert.ok(locked,'gun failed to lock onto a visible live target through the gap');
+  await sleep(500);
+  await shot('targets');
+  const colors = await b.js(`(()=>{
+    const c=document.getElementById('game'), g=c.getContext('2d');
+    const data=g.getImageData(c.width/2-320,c.height/2-240,640,480).data;
+    const counts={wall:0,turret:0,goal:0,damage:0};
+    for(let i=0;i<data.length;i+=4){
+      const rgb=(data[i]<<16)|(data[i+1]<<8)|data[i+2];
+      if(rgb===0xf9c986) counts.wall++;
+      if(rgb===0x74fbd7) counts.turret++;
+      if(rgb===0xff89be) counts.goal++;
+      if(rgb===0xff5757) counts.damage++;
+    }
+    return counts;
+  })()`);
+  assert.ok(Object.values(colors).every(n=>n>15),'missing overlay pixels: '+JSON.stringify(colors));
+}
+
+async function v043() {
+  const b = await open(pathToFileURL(join(root,'output','First-Shift-v0.4.3-admin.html')).href);
+  const shot = name => b.shot(join(out,'v043-'+name+'.png'));
+  const resize = async (width,height) => {
+    await b.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await sleep(450);
+  };
+  const sizes = [[1366,768],[1920,1080],[1600,900]];
+  const act = (key,val) => click(b,'[data-act="'+key+'"]'+(val===undefined?'':'[data-v="'+val+'"]'));
+  try {
+    await b.waitFor('!!window.FL && FL.modal==="start"','title');
+    await sleep(800);
+    for (const [w,h] of sizes) {
+      await resize(w,h); await shot('title-'+w);
+    }
+    await act('scenario',1);
+    await b.waitFor('!FL.modal && !FL.opening.shown','campaign');
+    await sleep(600);
+    for (const [w,h] of sizes) {
+      await resize(w,h); await shot('hud-'+w);
+      const ratio = await b.js('Number(getComputedStyle(document.documentElement).getPropertyValue("--ui"))');
+      assert.ok(Math.abs(ratio-(w===1366?.9:w===1600?.85:1.02))<.001,'HUD '+ratio);
+    }
+    const integrated = process.argv.includes('--integrated');
+    if (integrated) {
+      assert.ok(await b.js('typeof FL.sim.routeVia==="function" && typeof FL.sim.wrecking==="function" && FL.sim.tune.foeCount===0.9'),'missing rules layer');
+    }
+    const zoom = await b.js('FL.cam.z');
+    await b.press('KeyH'); await act('uiSize',110);
+    assert.equal(await b.js('FL.cam.z'),zoom);
+    assert.equal(await b.js('Number(getComputedStyle(document.documentElement).getPropertyValue("--ui"))'),1.1);
+    await act('uiSize',85); await b.press('Escape');
+    await b.js(`FL.paused=true;FL.sim.cheat.free=FL.sim.cheat.anywhere=true;Object.assign(FL.sim.player,{x:17.5,y:48.5});Object.assign(FL.cam,{x:17.5,y:48.1,z:1.9});`);
+    await b.press('Digit1');
+    const at = (x,y) => b.js('['+x+','+y+'].map((v,i)=>(v+.5-(i?FL.cam.y:FL.cam.x))*32*FL.cam.z+(i?450:800))');
+    const move = async (x,y) => b.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:(await at(x,y))[0],y:(await at(x,y))[1],buttons:1,button:'left'});
+    const from = await at(12,46);
+    await b.mouse('mouseMoved',...from); await b.mouse('mousePressed',...from,'left');
+    const flood = await b.js('!!FL.sim.player.flood');
+    for (const p of [[16,46],[16,50],[20,50]]) {await move(...p);await b.press('KeyC');}
+    assert.equal(await b.js('FL.drag?.anchors.length'),3);
+    assert.equal(await b.js('!!FL.sim.player.flood'),flood);
+    const [x,y] = await at(20,50);
+    for (const [type,buttons] of [['mousePressed',3],['mouseReleased',1]]) await b.send('Input.dispatchMouseEvent',{type,x,y,buttons,button:'right',clickCount:1});
+    assert.equal(await b.js('FL.drag?.anchors.length'),2);
+    await b.press('KeyC'); await move(16,46); await sleep(220);
+    assert.equal(await b.js('FL.steps===null'),true,'no crossing');
+    await move(20,46); await sleep(300);
+    await shot('anchors');
+    for (const [w,h] of sizes) {
+      await resize(w,h);
+      await checkDragHud(b,w);
+    }
+    await move(20,46); await sleep(250);
+    const route = await b.js('FL.steps.map(q=>[q.x,q.y,q.dir])');
+    assert.equal(route.length,17);
+    await b.mouse('mouseReleased',...await at(20,46),'left');
+    assert.ok(await b.js(JSON.stringify(route)+'.every(([x,y,d])=>FL.sim.look(x,y)?.dir===d)'),'placed path');
+    await b.press('Escape');
+    await b.js(`for(const [x,y,d] of ${JSON.stringify(route)}) {
+      const s=FL.sim,q=s.planAt(x,y);
+      if(q){s.dropPlan(q);s.cmdBuild('belt',x,y,d);}
+      const b=s.at(x,y); b.items=[{i:'iron',p:.5,e:d}];
+    }`);
+    await b.mouse('mouseMoved',800,780);
+    await b.js('FL.sim.cheat.reveal=true'); await sleep(450); await shot('bends');
+    console.log('belt checks passed, routeVia:',await b.js('typeof FL.sim.routeVia'));
+    await b.press('F2'); await act('d_save');
+    await b.js(`window.original=FL.sim;window.backup=localStorage.getItem('first-shift-admin-v043');`);
+    assert.ok(await b.js('!!backup && !localStorage.getItem("first-shift-save-v037-study")'));
+    await shot('debug');
+    for(const id of [1,2,3,'film','report','loss','ride']) {
+      await b.js('document.querySelector(\'[data-act="d_preview"][data-v="'+id+'"]\').click()');
+      await b.waitFor('original!==FL.sim','preview '+id);
+      if(typeof id==='number') {
+        await b.waitFor('FL.sim.zones['+id+'].claimed','thaw '+id);
+        await sleep(1200);
+      } else if (id==='report') {
+        await b.waitFor('!document.querySelector("#handoff").hidden','docket');
+        for(const [w,h] of sizes){await resize(w,h); await shot('report-'+w);}
+      } else if (id==='ride') {
+        await b.waitFor('document.body.classList.contains("ride")','truck');
+        await sleep(1900);
+      } else await sleep(750);
+      if (id!=='report') await shot('preview-'+id);
+      if(id===3) await b.waitFor('original===FL.sim','auto return',320);
+      else await b.press('Escape');
+      assert.ok(await b.js('FL.sim===original && FL.paused && !FL.modal && !FL.sim.won && backup===localStorage.getItem("first-shift-admin-v043")'),'restore '+id);
+    }
+    if (integrated) await checkTargets(b,shot);
+    assert.deepEqual(b.errors,[]);
+    console.log('v043 ok');
+  } catch(e) {console.error(b.errors);throw e;} finally {await b.close();}
+}
+const parts = { opening, arrive, dark, lamp, loop, guided, works, crew, tools, stills, v043 }, only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 // A failed check ends with code 1. Any other end with a part still open means that Node ran out of work during an await.
 let part = ''; process.on('exit', code => { if (part && code !== 1) console.error(`"${part}" was cut off: the browser went away while the check was waiting for it. No check failed up to there.`); });
-for (const k of process.argv.includes('--play') ? ['loop'] : process.argv.includes('--works') ? ['works'] : only.length ? only : Object.keys(parts)) { part = k; await parts[k](); part = ''; } // one after the other: input timing should not be disturbed
+for (const k of process.argv.includes('--play') ? ['loop'] : process.argv.includes('--works') ? ['works'] : only.length ? only : Object.keys(parts).filter(k=>k!=='v043')) { part = k; await parts[k](); part = ''; } // one after the other: input timing should not be disturbed
 console.log('ok');

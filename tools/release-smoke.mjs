@@ -1,4 +1,4 @@
-// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.1.html).
+// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.2.html).
 // Does not rely on window.FL or ?state= because both are stripped in --release.
 import assert from 'node:assert/strict';
 import { open, sleep } from './browser.mjs';
@@ -9,7 +9,7 @@ import { Sim } from '../src/sim.js';
 import { TUNE_DEF } from '../src/data.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const htmlPath = join(root, 'output', 'First-Shift-v0.4.1.html');
+const htmlPath = join(root, 'output', 'First-Shift-v0.4.2.html');
 
 assert.ok(existsSync(htmlPath), 'Missing release build: run `node build.mjs --release` first');
 const html = readFileSync(htmlPath, 'utf8');

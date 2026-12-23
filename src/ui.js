@@ -548,8 +548,7 @@ function score(halt, away, claimed) {
   tune(); const on = stand(); if (!on) return;
   let heat = Math.max(0, 0.75 - (s.t - p.hitT) / 8, app.waveAt !== undefined && now() - app.waveAt < 14 ? 0.35 : 0);
   if (!opening.shown) for (const e of s.enemies) if (e.mode !== 'sleep' && s.grade(e) > 0) { const q = Math.hypot(e.x - p.x, e.y - p.y); if (q < 17) heat += (e.k === 'boss' ? 0.9 : e.k === 'brute' ? 0.5 : 0.24) * (1 - q / 24); }
-  const silent = mode !== 'title' && mode !== 'end' && (opening.diving || riding() || p.dead || !claimed);
-  music(on[0], on[1], { mode, silent, claimed, heat: Math.min(1, heat), hold: d ? Math.min(1, d.deploy.t / d.deploy.dur) : 0, left: d ? d.deploy.dur - d.deploy.t : 99, spring: s.zones.filter((z, i) => i && z.claimed).length / 3, air: away ? p.airStage || 0 : 0, halt, claims: s.zones.filter((z, i) => i && z.claimed).length, world: s });
+  music(on[0], on[1], { mode, claimed, heat: Math.min(1, heat), hold: d ? Math.min(1, d.deploy.t / d.deploy.dur) : 0, left: d ? d.deploy.dur - d.deploy.t : 99, spring: s.zones.filter((z, i) => i && z.claimed).length / 3, air: away ? p.airStage || 0 : 0, halt, claims: s.zones.filter((z, i) => i && z.claimed).length, world: s });
 }
 
 // ---------- drawing ----------
@@ -1742,7 +1741,7 @@ function openEnd() {
 // Playtest record as plain text, one line per trip into frozen land.
 export function playLog() {
   const s = app.sim, m = s.metrics, L = m.raids, first = m.first || {};
-  return [`春班 v0.4.1 试玩记录　用时 ${clock(s.played())}　种子 ${s.seed}`, `滤芯 ${s.maxAir()} 秒 + ${s.tune.filterSpare} 秒 × 备用　枪声 ${s.tune.gunNoise} 格　浮机 ${s.tune.crew} 架　出勤规模 ${s.squad} 人档　紧急重启 ${s.stats.rescues || 0} 次`, `出勤 ${L.length}，离线 ${m.deaths}，波次 ${s.wave.n}，损失建筑 ${s.stats.lostBuildings}，首次接管 ${first.claim === undefined ? '无' : clock(first.claim)}`,
+  return [`春班 v0.4.2 试玩记录　用时 ${clock(s.played())}　种子 ${s.seed}`, `滤芯 ${s.maxAir()} 秒 + ${s.tune.filterSpare} 秒 × 备用　枪声 ${s.tune.gunNoise} 格　浮机 ${s.tune.crew} 架　出勤规模 ${s.squad} 人档　紧急重启 ${s.stats.rescues || 0} 次`, `出勤 ${L.length}，离线 ${m.deaths}，波次 ${s.wave.n}，损失建筑 ${s.stats.lostBuildings}，首次接管 ${first.claim === undefined ? '无' : clock(first.claim)}`,
     ...L.map((r, i) => `${i + 1}. [${clock(r.at)}] ${s.Z[r.zone].n} ${r.dur} 秒，` + (r.died ? `离线于 ${r.where}，背包 ${r.load}` : `背包带回 ${r.load}，剩余滤芯 ${r.air} 秒`) + (r.trips ? `，浮机送回 ${r.sent}（${r.trips} 趟）` : ''))].join('\n');
 }
 function copyText(t) {

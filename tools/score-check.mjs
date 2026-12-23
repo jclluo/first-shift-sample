@@ -31,7 +31,7 @@ async function measureScore() {
   };
   return {
     wiring: peak(1, 4), frost: peak(4.5, 6), beacon: peak(6, 7), shelter: peak(7, 8),
-    wait: peak(8, 11), return: peak(11.1, 13), heartbeat: peak(14, 15),
+    return: peak(8.1, 8.6), field: peak(11.1, 13), heartbeat: peak(14, 15),
     takeover: peak(16, 38), thaw: peak(46, 49), frostAgain: peak(49.5, 52),
     maximum: peak(0, seconds)
   };
@@ -45,7 +45,7 @@ try {
   console.log(peaks);
   assert.deepEqual(browser.errors, []);
   for (const [name, value] of Object.entries(peaks)) {
-    if (['frost', 'beacon', 'shelter', 'wait', 'frostAgain'].includes(name)) assert.equal(value, 0, name);
+    if (['frost', 'beacon', 'shelter', 'frostAgain'].includes(name)) assert.equal(value, 0, name);
     else assert.ok(value > 0.0001 && value <= 1, name);
   }
 } finally { await browser.close(); }

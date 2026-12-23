@@ -10,7 +10,32 @@ function preload(){
     return art[k].decode().catch(()=>{});
   }));
 }
-function lens(g,t,record,slow){
+// Give the moving shots a soft leading edge. The work order feeds in vertically.
+const cuts = [[6,.48],[9,.42],[12,.31],[13.6,.33],[15.5,.32],[19.6,.52]];
+function projector(canvas,slow){
+ const g=canvas.getContext('2d'), layer=document.createElement('canvas');
+ layer.width=canvas.width; layer.height=canvas.height;
+ const incoming=layer.getContext('2d');
+ return t=>{
+   const cut=cuts.find(([at,duration])=>t>=at&&t<at+duration);
+   if(!cut){lens(g,t,slow);return}
+   const [at,duration]=cut, u=ease((t-at)/duration);
+   lens(g,at-.001,slow);
+   lens(incoming,t,slow);
+   g.save();
+   if(slow||at===6||at===19.6)g.globalAlpha=u;
+   else {
+     const paper=at===15.5, feather=paper?140:520, edge=((paper?900:1600)+feather)*u;
+     const mask=paper?incoming.createLinearGradient(0,edge-feather,0,edge)
+                     :incoming.createLinearGradient(edge-feather,0,edge,0);
+     mask.addColorStop(0,'black');mask.addColorStop(1,'transparent');
+     incoming.save();incoming.globalCompositeOperation='destination-in';
+     incoming.fillStyle=mask;incoming.fillRect(0,0,1600,900);incoming.restore();
+   }
+   g.drawImage(layer,0,0);g.restore();
+ };
+}
+function lens(g,t,slow){
  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  const font=(a,x,y,h,c=ice,b=500,align='left',face='Consolas')=>{
    g.textAlign=align;g.fillStyle=c;g.font=b+' '+h+'px '+face+', "Microsoft YaHei", sans-serif';g.fillText(a,x,y);
@@ -19,10 +44,18 @@ function lens(g,t,record,slow){
  function pic(k,x,y,w,h,a=1){const im=art[k];if(!(im&&im.naturalWidth))return;g.save();g.globalAlpha*=limit(a);g.drawImage(im,x,y,w,h||w*im.naturalHeight/im.naturalWidth);g.restore()}
  function glow(x,y,r,c){const b=g.createRadialGradient(x,y,0,x,y,r);b.addColorStop(0,c);b.addColorStop(1,'transparent');g.save();g.globalCompositeOperation='lighter';rect(x-r,y-r,r*2,r*2,b);g.restore()}
  const frame=(k,z,dx=0,dy=0)=>{z=slow?1:z;pic(k,800-800*z+dx,450-450*z+dy,1600*z,900*z)};
- const tab=(id,tag)=>{rect(66,63,5,28,'#b6dbe8');font('SFT   /   4016     '+id+'    ──    '+tag,86,86,20,ice,600)};
+ const nextCut=cuts.find(([at])=>at>t);
+ const labelAlpha=nextCut?ease((nextCut[0]-t)/.2):1;
+ const tab=(id,tag)=>{
+   g.save();g.globalAlpha*=labelAlpha;
+   rect(66,63,5,28,'#b6dbe8');font('SFT   /   4016     '+id+'    ──    '+tag,86,86,20,ice,600);
+   g.restore();
+ };
  const caption=(head,tag)=>{
    const b=g.createLinearGradient(0,580,0,900);b.addColorStop(0,'transparent');b.addColorStop(1,'#030c14f0');rect(0,580,1600,320,b);
-   font(head,68,753,51,'#e6edeb',700);font(tag,72,804,24,ice,500);line(70,833,472,833,'#bedbed88',2)
+   g.save();g.globalAlpha*=labelAlpha;
+   font(head,68,753,51,'#e6edeb',700);font(tag,72,804,24,ice,500);line(70,833,472,833,'#bedbed88',2);
+   g.restore();
  };
  function wind(strength=1){
    if(slow)return;
@@ -106,8 +139,24 @@ function lens(g,t,record,slow){
    line(-490,-31,490,-31,'#7f7963');font('#0417  北区气象观测站',-490,55,51,ink,700);
    if(d>.7){g.strokeStyle='#993d30';g.lineWidth=5;g.strokeRect(240,-6,234,87);font('已 回 收',357,55,43,'#993d30',700,'center')}g.restore();
    if(d>.96){font('未检测到春季信号',800,612,47,red,700,'center');font('剩余待拆工单：2,317',800,690,44,ice,600,'center')}
-   if(t>18.58){rect(427,737,746,74,'#06121bf0');font('14 号避难所    /    ……收到吗？',800,787,33,'#cce7e8',600,'center')}
- }else if(t<23.5){rect(0,0,1600,900,'black')}
+   if(t>18.58){g.globalAlpha=labelAlpha;rect(427,737,746,74,'#06121bf0');font('14 号避难所    /    ……收到吗？',800,787,33,'#cce7e8',600,'center');g.globalAlpha=1}
+ }else{
+   // Carry the shelter transmission into the last chime and the paper report.
+   const d=t-19.6, ring=limit((t-21)*1.3);
+   rect(0,0,1600,900,'#01070b');
+   g.globalAlpha=1-ease((t-22.35)/1.05);
+   glow(800,450,385,'#25576d50');
+   font('14 号避难所',800,406,29,ice,500,'center');
+   const amp=slow?8:5+29*Math.exp(-ring*4)*(t>=21?1:.18);
+   g.strokeStyle='#9ad6de';g.lineWidth=2;g.beginPath();
+   for(let x=-298;x<=298;x+=2){
+     const a=slow?0:d*8;
+     const y=450+amp*Math.exp(-x*x/9500)*Math.sin(x*.28-a)*Math.cos(x*.072+a);
+     g.lineTo(800+x,y);
+   }
+   g.stroke();
+   font('……收到吗？',800,536,43,'#f3d9ae',600,'center');
+ }
  if(t<19.6){
    for(let i=0;i<900;i+=4)rect(0,i,1600,1,'#00152319');
    const r=g.createRadialGradient(800,450,350,800,450,978);r.addColorStop(0,'transparent');r.addColorStop(1,'#020b17a5');rect(0,0,1600,900,r);
@@ -118,7 +167,7 @@ function lens(g,t,record,slow){
 }
 // The media clock drives the images. Silent browsers can still finish and review the report.
 export function startFilm(canvas,report,finished,slow){
- const g=canvas.getContext('2d'), a=new Audio(SOUNDS.handover);
+ const draw=projector(canvas,slow), a=new Audio(SOUNDS.handover);
  let alive=true, frame, base=performance.now(), clock=0, silent=false, wall=base, last=0;
  const ready=preload();
  a.muted=sound.muted; a.volume=.78;cinemaBus(false);
@@ -129,7 +178,7 @@ export function startFilm(canvas,report,finished,slow){
    clock=silent?(ms-base)/1000:a.ended?23.5:a.currentTime;
    canvas.dataset.at=clock.toFixed(2);
    if(clock>=23.5){report.hidden=false;report.classList.add('arrived');canvas.hidden=true}
-   else lens(g,clock,report,slow);
+   else draw(clock);
    if(clock>=23.5){finished();return}
    frame=requestAnimationFrame(tick)
  }

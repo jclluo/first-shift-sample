@@ -15,12 +15,17 @@ export const entryMethods = {
   bringTruck(ride) {
     const p = this.player; this.truck = { lit: true }; [p.x, p.y] = TRUCK.out; p.ang = 0;
     const n = Math.min(7, this.stock.ammo || 0); p.ammo += n * ARMS.box; this.stock.ammo -= n; // taken along for the drive
-    // The lamp over the gate shows the way in and the parking bay from the first moment. Unknown ground would be drawn as fog.
+    // Reveal the lane before the gate lamp warms up so fog cannot cover the arrival.
     if (ride) { p.enter = { k: 'truck', t: 0, n: 0 }; this.learnDisc(1.5, 35.5, 4); this.learnDisc(5.8, 36.2, 3.8); }
   },
   // Aboard or still behind the door: nothing to see, to hit or to steer.
   inside(p = this.player) { return !!p.enter && p.enter.t < (p.enter.k === 'truck' ? STEP : OUT); },
-  truckX() { const e = this.player.enter; if (!e || e.k !== 'truck' || e.t >= DRIVE) return TRUCK.x; const k = e.t / DRIVE, q = 1 - k; return FROM + (TRUCK.x - FROM) * (1 - Math.pow(q, 1.7)); },
+  truckX() {
+    const e = this.player.enter;
+    if (!e || e.k !== 'truck' || e.t >= DRIVE) return TRUCK.x;
+    const k = Math.max(0, e.t - ARRIVAL.approach) / (DRIVE - ARRIVAL.approach);
+    return FROM + (TRUCK.x - FROM) * (1 - Math.pow(1 - k, 1.7));
+  },
   // 0 closed, 1 open.
   truckDoor() { const e = this.player.enter; return e && e.k === 'truck' ? smooth((e.t-DOOR)/.34) : this.cabClose ? 1-smooth((this.t-this.cabClose)/ARRIVAL.shut) : 0; },
   stationDoor() { const e = this.player.enter; if (e && e.k === 'door') return smooth(e.t / 0.35); return this.shutAt ? 1 - smooth((this.t - this.shutAt) / 0.4) : 0; },
@@ -36,7 +41,8 @@ export const entryMethods = {
   // The small lights of the arrival, 0 to 1: the lamp over the gate, the marker lamps of the running truck, the open cab. Only for the picture.
   arrivalGlow() {
     if (!this.truck) return null; const e = this.player.enter, ride = !!e && e.k === 'truck', cab = this.truckDoor();
-    return { gate: this.truck.lit ? (ride ? 1 : 0.35 + 0.65 * cab) : 0, mark: ride ? 1 - smooth((e.t - ARRIVAL.off) / 0.14) : 0, cab };
+    const gate = ride ? smooth((e.t - ARRIVAL.gateOn) / (ARRIVAL.gateLit - ARRIVAL.gateOn)) : 0.35 + 0.65 * cab;
+    return { gate: this.truck.lit ? gate : 0, mark: ride ? 1 - smooth((e.t - ARRIVAL.off) / 0.14) : 0, cab };
   },
   // How far the panels have come up after the ride, 0 to 1. They wait until the rig stands on its own; `late` seconds hold one back behind the others.
   hudReveal(late = 0) { const e = this.player.enter; if (e && e.k === 'truck') return 0; return this.cabClose ? smooth((this.t - this.cabClose - late) / 0.5) : 1; },

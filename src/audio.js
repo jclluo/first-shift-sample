@@ -375,6 +375,19 @@ function take(name, count, gap, dur, prio, level) {
       const speed = count > 1 ? rnd(0.973, 1.027) : 1;
       src.playbackRate.value = speed;
       gain.gain.value = level * d;
+      if (name === 'truckDrive') {
+        // A slower, distant engine under the approach, fading into the tracks.
+        const far = v.src(ctx.createBufferSource()), swell = v.node(ctx.createGain());
+        far.buffer = buf;
+        far.playbackRate.value = 0.76;
+        swell.gain.setValueAtTime(0, now);
+        swell.gain.linearRampToValueAtTime(level * d * 0.62, now + ARRIVAL.gateLit);
+        swell.gain.linearRampToValueAtTime(0, now + 1.55);
+        far.connect(swell);
+        swell.connect(out);
+        far.start(now, 0.9);
+        far.stop(now + 1.56);
+      }
       if (name==='stepSnow' || name==='snowBrush' || name==='truckOff' || name==='truckBrake') {
         const end = now + (name==='truckOff' ? .44 : name==='truckBrake' ? .38 : v.tail - (name==='snowBrush' ? BOOT.overlap : 0));
         gain.gain.setValueAtTime(level*d,end-.09);

@@ -8,7 +8,7 @@ function fakeContext() {
   const log = [], param = () => ({ value: 0, setValueAtTime() { return this; }, linearRampToValueAtTime() { return this; }, setTargetAtTime(v) { assert.ok(Number.isFinite(v)); return this; } });
   const node = o => ({ connect() {}, disconnect() {}, gain: param(), frequency: param(), Q: param(), pan: param(), playbackRate: param(), ...o });
   return { log, currentTime: 0, sampleRate: 48000, createGain: () => node(), createBiquadFilter: () => node(), createConvolver: () => node(), createStereoPanner: () => node(),
-    createBuffer: (n, len) => { const d = Array.from({ length: n }, () => new Float32Array(len)); return { getChannelData: i => d[i], data: d }; },
+    createBuffer: (n, len, rate) => { const d = Array.from({ length: n }, () => new Float32Array(len)); return { getChannelData: i => d[i], data: d, rate }; },
     createBufferSource() { const q = node({ start(t) { assert.ok(t >= 0 && Number.isFinite(t)); q.t = t; log.push(q); }, stop(t) { assert.ok(q.t !== undefined, 'stopped before it was started'); assert.ok(t > q.t); } }); return q; } };
 }
 test('every instrument is computed, finite and within full scale', () => {
@@ -29,7 +29,7 @@ test('the score hears only machines the player can see', () => {
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), f = ui.slice(ui.indexOf('function score('), ui.indexOf('// ---------- drawing')); assert.match(f, /s\.grade\(e\) > 0/); assert.equal(f.match(/s\.enemies/g).length, 1);
 });
 
-test('field music waits for safe ground, switches songs after a claim and rests between tracks', () => {
+test('field music switches songs after a claim and rests between tracks', () => {
   const c = fakeContext();
   let claims = 0;
   function step(time, mode = 'home', claimed = mode === 'home') {
@@ -40,10 +40,6 @@ test('field music waits for safe ground, switches songs after a claim and rests 
   }
   const pluck = Math.ceil(1.25 * 22050), warm = Math.ceil(3.94 * 22050);
   assert.ok(step(0).includes(pluck));
-  for (const [i, mode] of ['frozen', 'hold', 'home'].entries()) assert.deepEqual(step(1 + i, mode, false), []);
-  assert.deepEqual(step(4), []);
-  assert.deepEqual(step(6.99), []);
-  assert.ok(step(7).includes(pluck));
   step(8, 'frozen');
   claims++;
   assert.ok(step(9).length > 8);
@@ -54,17 +50,18 @@ test('field music waits for safe ground, switches songs after a claim and rests 
   assert.deepEqual(step(end + 11.99), []);
   assert.ok(step(end + 12).includes(pluck));
 });
-test('frost interrupts the takeover cue and low oxygen can still sound', () => {
-  const c = fakeContext();
-  music(c, {}, { mode: 'frozen', claims: 0, world: 1 });
-  c.currentTime = 1;
-  music(c, {}, { mode: 'home', claims: 1, world: 1 });
-  const before = c.log.length;
-  for (let t = 2; t < 38; t++) {
-    c.currentTime = t;
-    music(c, {}, { mode: 'frozen', heat: 1, claims: 1, world: 1, air: 0 });
+test('crossing frost leaves note timing intact through a takeover, song change and return', () => {
+  function render(cross) {
+    const c = fakeContext();
+    for (let i = 0; i < 550; i++) {
+      const frost = cross && (i >= 10 && i < 64 || i === 65 || i >= 100 && i < 447);
+      c.currentTime = i / 10;
+      music(c, {}, { mode: frost ? 'frozen' : 'home', claimed: !frost, claims: +(i >= 80), world: 1 });
+    }
+    // Compare both field songs, excluding the randomized orchestral instruments.
+    return c.log.filter(q => q.buffer.rate === 22050).map(q => [q.t, q.buffer.data[0].length]);
   }
-  assert.equal(c.log.length, before);
-  music(c, {}, { mode: 'frozen', heat: 1, claims: 1, world: 1, air: 3 });
-  assert.equal(c.log.length, before + 1);
+  const baseline = render(false);
+  assert.ok(baseline.some(([t]) => t > 40));
+  assert.deepEqual(render(true), baseline);
 });

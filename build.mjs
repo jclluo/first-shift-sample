@@ -44,8 +44,8 @@ if (js.includes('</script')) throw new Error('Script contains a closing tag');
 const html = read('template.html').replace('/*__CSS__*/', () => read('style.css')).replace('/*__JS__*/', () => js);
 if (release && !pages) {
   mkdirSync(join(root, 'output'), { recursive: true });
-  writeFileSync(join(root, 'output', 'First-Shift-v0.4.1.html'), html);
-  console.log(`output/First-Shift-v0.4.1.html (release) ${(html.length / 1024).toFixed(0)} KB`);
+  writeFileSync(join(root, 'output', 'First-Shift-v0.4.2.html'), html);
+  console.log(`output/First-Shift-v0.4.2.html (release) ${(html.length / 1024).toFixed(0)} KB`);
 } else {
   mkdirSync(join(root, 'dist'), { recursive: true });
   writeFileSync(join(root, 'dist', 'index.html'), html);

@@ -20,6 +20,13 @@ test('a shift starts with the truck driving in, and the player takes over at the
 
 test('the lights of the arrival follow each other: gate and markers, a dark beat, the cab, headlights, flashlight, panels', () => {
   const s = makeGuided(1337, 1, true), p = s.player, before = n => { while (p.enter && p.enter.t < n - DT * 1.5) s.step(DT); return s.arrivalGlow(); };
+  assert.equal(before(ARRIVAL.gateOn).gate, 0);
+  const rising = before((ARRIVAL.gateOn + ARRIVAL.gateLit) / 2).gate;
+  assert.ok(rising > 0 && rising < 1);
+  assert.equal(before(ARRIVAL.approach).gate, 1);
+  assert.ok(s.truckX() + TRUCK.w < 0, 'truck still outside when the gate is lit');
+  before(ARRIVAL.brake);
+  assert.ok(s.truckX() > TRUCK.gate);
   assert.ok(ARRIVAL.door >= ARRIVAL.off + 0.44, 'the door waits until the engine has rung out'); assert.ok(s.isKnown(2, 36) && s.isKnown(6, 36), 'the gate is not hidden by fog, even before the first step'); assert.ok(!s.isKnown(12.5, 35.5));
   let q = before(ARRIVAL.off); assert.deepEqual([q.gate, q.mark, q.cab], [1, 1, 0]); assert.equal(s.truckFan(), null);
   q = before(ARRIVAL.door); assert.deepEqual([q.gate, q.mark, q.cab], [1, 0, 0], 'only the gate lamp in the quiet beat');

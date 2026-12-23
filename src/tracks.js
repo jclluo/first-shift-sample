@@ -115,12 +115,16 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
   const samples = new Map(), bus = ctx.createGain(), send = ctx.createGain();
   send.gain.value = 0.22;
   send.connect(wet);
-  bus.connect(out);
+  // Crossing the frost line changes only the final mix, never the transport.
+  const zone = ctx.createGain();
+  bus.connect(zone);
+  zone.connect(out);
   tone.connect(bus);
+  let frozen = false;
   let previous, world, scene = '', next = 0, start = 0, pos = 0, active, deadline = 0;
 
-  function fade(value, seconds) {
-    const g = bus.gain, t = ctx.currentTime;
+  function fade(value, seconds, g = bus.gain) {
+    const t = ctx.currentTime;
     if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
     else {
       const current = g.value;
@@ -162,7 +166,13 @@ export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
     }
     world = st.world;
     previous = menu ? undefined : claims;
-    if (st.silent || (!menu && (st.claimed === false || ['frozen','hold','ride','dive','down'].includes(st.mode)))) {
+    const quiet = st.silent || ['ride','dive','down'].includes(st.mode);
+    const frost = !menu && !quiet && (st.claimed === false || ['frozen','hold'].includes(st.mode));
+    if (!quiet && frost !== frozen) {
+      frozen = frost;
+      fade(frozen ? 0 : 1, frozen ? 0.46 : gained ? 0.12 : 0.65, zone.gain);
+    }
+    if (quiet) {
       if (scene !== 'quiet') fade(0, 0.46);
       active = null;
       return scene = 'quiet';

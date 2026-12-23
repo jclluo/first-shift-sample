@@ -172,7 +172,7 @@ export const SQUAD = { 1: { foes: 1, loot: 1, dirs: [1, 1] }, 2: { foes: 1.55, l
 // Live-tunable parameters (debug menu sliders): [default, min, max, step, label]
 // Seconds of the arrival: brakes, engine off, cab door, headlights from the first glow to full, step out, boots on the ground, control.
 // The engine sample rings out until off + 0.44, so the door waits for it. shut: how long the cab door takes to close behind the rig.
-export const ARRIVAL = { brake:2.5, off:2.85, door:3.3, light:3.55, lit:4.1, step:3.85, land:4.6, ready:4.65, shut:.7, wait:1.5 };
+export const ARRIVAL = { gateOn:.52, gateLit:.78, approach:.92, brake:2.5, off:2.85, door:3.3, light:3.55, lit:4.1, step:3.85, land:4.6, ready:4.65, shut:.7, wait:1.5 };
 export const BOOT = { snow:.13, hard:.108, brush:.03, overlap:.10, pan:.06, floor:.64, runGain:1.26, tail:.345 };
 export const ARMS = { box:16, pistol:8, rifle:24, gap:.28, autoGap:.13, damage:13, reload:1.3, insert:.58, lock:1.08, reserve:10 };
 export const GAIT = { base:5.6, loadBase:.35, loadSnow:.25, walk:2.8, run:5.2, stride:1.54, runStride:1.768, homeStride:1.6, jitter:.04, fade:.6, radius:5 };

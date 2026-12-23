@@ -2,7 +2,7 @@
 
 ![春班封面 · A maintenance robot clocks in at the station](docs/cover.jpg)
 
-**[在线试玩 · Play First Shift](https://jclluo.github.io/first-shift-sample/)** · v0.4.1 · 桌面单人试玩版 · Desktop, keyboard and mouse · 简体中文
+**[在线试玩 · Play First Shift](https://jclluo.github.io/first-shift-sample/)** · v0.4.2 · 桌面单人试玩版 · Desktop, keyboard and mouse · 简体中文
 
 > 一座城市靠拆掉自己熬过了长冬。现在春天到了，冬管局还在拆。今天轮到你上早班。
 
@@ -24,10 +24,10 @@ The city survived the long winter by dismantling itself. Spring is here, but the
 | :---: | :---: |
 | ![探照灯扫过封冬区的机械守卫](screenshots/v041/brute.png) | ![融雪后的温室和生产线](screenshots/v041/green.png) |
 
-Listen for **《接线》** at the base and **《化冻》** after reclaiming a district. Out in the frost, the music falls away so you can hear the wind, machinery and your low-oxygen warning.
+Listen for **《接线》** at the base and **《化冻》** after reclaiming a district. In the frost the score fades to silence and keeps playing in the background. When you return, it fades back in mid-phrase.
 
 **WASD** 移动 / Move · **左键 / LMB** 开火 / Fire · **E** 互动 / Interact · **Space** 冲刺 / Dash · **H** 图鉴与设置 / Guide & settings
 
 **Offline** — With Node.js 22+, run `npm run build` and open `dist/index.html` in Chrome or Edge. No package install required. Run `npm test` for the test suite.
 
-[更新与测试说明 · Build notes](docs/v041.md) · [Snow recording credit](LICENSE-CC0.txt)
+[更新与测试说明 · Build notes](docs/v042.md) · [Snow recording credit](LICENSE-CC0.txt) · [PV train sound · Babliy 401](https://babliy.ai/sounds/train-3/)

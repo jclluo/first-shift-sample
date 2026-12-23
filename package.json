@@ -2,5 +2,5 @@
   "name": "first-shift-sample",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node --test \"test/*.test.mjs\"", "check": "node tools/check.mjs" }
+  "scripts": { "build": "node build.mjs --pages", "build:dev": "node build.mjs", "test": "node --test \"test/*.test.mjs\"", "check": "node tools/check.mjs" }
 }

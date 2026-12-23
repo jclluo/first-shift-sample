@@ -59,7 +59,7 @@ test('building rules: contaminated land, nodes, ore, refunds', () => {
 
 test('beacon: deploy, claim, stabilise, relapse shuts the zone down', () => {
   const s = quiet(); s.cheat.god = true; s.enemies = []; s.player.bag.relay_kit = 1; s.player.x = 62; s.player.y = 13.5; s.in.use = true; s.tune.waveStrength = 0; s.tune.turretDmg = 100;
-  run(s, 2); assert.ok(s.zones[1].deploy); s.in.use = false; const id = s.zones[1].deploy.id;
+  run(s, 2.5); assert.ok(s.zones[1].deploy); s.in.use = false; const id = s.zones[1].deploy.id;
   for (let i = 0; i < 45 / DT; i++) { s.buildings.get(id).hp = 800; s.step(DT); } assert.ok(s.zones[1].claimed); assert.ok(s.tech.salvager);
   s.crates = []; s.cmdBuild('salvager', 74, 19); for (let i = 0; i < 6; i++) s.cmdBuild('generator', 24 + (i % 3) * 2, 28 + 2 * Math.floor(i / 3)); for (const b of s.buildings.values()) if (b.type === 'generator') b.coal = 1e6;
   run(s, 125); assert.equal(s.zones[1].stab, 100); assert.ok(s.at(74, 19).on > 0);
@@ -75,7 +75,7 @@ test('raid: looting, weight limit, banking, death drops the bag and it can be re
 });
 
 test('air runs out, filters extend it, then health drops', () => {
-  const s = quiet(); s.enemies = []; s.tune.alertGain = 0; s.player.filter = 1; s.player.x = 50; s.player.y = 18; run(s, 95); assert.equal(s.player.filter, 0); assert.ok(s.player.hp >= 100); run(s, 8); assert.ok(s.player.hp < 100);
+  const s = quiet(); s.enemies = []; s.tune.alertGain = 0; s.player.filter = 1; s.player.x = 50; s.player.y = 18; run(s, 58); assert.equal(s.player.filter, 0); assert.ok(s.player.hp >= 100); run(s, 8); assert.ok(s.player.hp < 100);
 });
 
 test('enemy preferences: runners bite belts, brutes go for turrets', () => {
@@ -96,9 +96,9 @@ test('save and load round-trips and keeps running', () => {
 
 
 test('deploying next to a living boss enrages it, and arc turrets can still win the holdout', () => {
-  const s = makeScenario(3); s.cheat.god = true; s.cheat.noWaves = true; s.player.bag.purifier = 1; s.player.x = 103.2; s.player.y = 36; s.in.use = true; run(s, 1.7); s.in.use = false;
+  const s = makeScenario(3); s.cheat.god = true; s.cheat.noWaves = true; s.player.bag.purifier = 1; s.player.x = 103.2; s.player.y = 36; s.in.use = true; run(s, 2.5); s.in.use = false;
   const boss = s.enemies.find(e => e.k === 'boss'); assert.ok(s.zones[3].deploy); assert.equal(boss.max, 3900);
-  s.cheat.free = true; for (const [dx, dy] of [[-1, 0], [2, 1], [0, -1], [1, 2], [-1, 2], [2, -1], [3, 1], [-2, 1]]) s.cmdBuild('arc', 104 + dx, 35 + dy);
+  s.cheat.free = true; for (const [dx, dy] of [[-1, 0], [2, 1], [0, -1], [1, 2], [-1, 2], [2, -1], [3, 1], [-2, 1]]) s.cmdBuild('arc', 104 + dx, 35 + dy, s.facing(104 + dx, 35 + dy));
   run(s, 8); assert.ok(boss.hp > 0, 'boss should survive the first 8 s'); run(s, 55); assert.ok(s.won);
 });
 

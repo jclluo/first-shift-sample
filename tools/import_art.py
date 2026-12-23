@@ -122,10 +122,11 @@ def main():
     for name, width in PICTURE.items():
         im, source = next((r for r in (single(d, name) for d in FOLDERS) if r[0]), (None, None))
         if im is not None:
-            os.makedirs(PICTURES, exist_ok=True)
+            folder = PICTURES if name != 'cover' else os.path.join(ROOT, 'assets', 'promo')  # the cover is a share picture and is not bundled
+            os.makedirs(folder, exist_ok=True)
             im = im.convert('RGB')
             im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
-            out = os.path.join(PICTURES, name + '.webp')
+            out = os.path.join(folder, name + '.webp')
             im.save(out, quality=72, method=6)
             print(f'{name}: {im.width}x{im.height}, {os.path.getsize(out) // 1024} KB, from {source}')
         else:

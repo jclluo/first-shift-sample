@@ -46,7 +46,7 @@ test('saves from the 16-objective build load at the matching objective', () => {
 
 test('hover text covers every tile without errors and names key landmarks', () => {
   for (let i = 0; i < 4; i++) { const s = makeScenario(i); for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { const d = describe(s, x + 0.5, y + 0.5); if (d) { assert.ok(d.t && d.d && d.ic, x + ',' + y); assert.ok(!/undefined|null|NaN/.test(JSON.stringify(d.t + d.d + (d.a || '') + (d.st || ''))), JSON.stringify(d)); } } }
-  const s = new Sim(1337); assert.equal(describe(s, 16.5, 35.5).t, '维修站'); assert.ok(describe(s, NODES[0].x + 0.5, NODES[0].y + 0.5).t.includes(COPY.landmarks.node)); assert.ok(describe(s, ZONES[1].pad[0] + 1, ZONES[1].pad[1] + 1).t.includes(COPY.landmarks.pad)); s.cheat.reveal = true; s.enemies = []; assert.equal(describe(s, ...ZONES[1].nests[0]).t, COPY.landmarks.nest);
+  const s = new Sim(1337); assert.equal(describe(s, 16.5, 35.5).t, '维修站'); assert.notEqual((describe(s, ZONES[1].pad[0] + 1, ZONES[1].pad[1] + 1) || {}).t, '', 'unseen'); s.known.fill(1); assert.ok(describe(s, NODES[0].x + 0.5, NODES[0].y + 0.5).t.includes(COPY.landmarks.node)); assert.ok(describe(s, ZONES[1].pad[0] + 1, ZONES[1].pad[1] + 1).t.includes(COPY.landmarks.pad)); s.cheat.reveal = true; s.enemies = []; assert.equal(describe(s, ...ZONES[1].nests[0]).t, COPY.landmarks.nest);
 });
 
 test('every name and description comes from the copy deck', () => {

@@ -1,0 +1,210 @@
+// 《接线》 and 《化冻》 share a four-note motif. Synthesize only the pitches we need.
+function compose(thaw) {
+  // 4/4, eighth-note positions within a bar. A shared D-A-E-F figure.
+  const beat = 60/(thaw ? 72 : 84), notes = [];
+  const rows = thaw ? [
+    [38,53,57,64, '0:74 3:81 5:76 6:77'],
+    [34,53,57,62, '2:72 5:69'],
+    [41,52,57,60, '1:69 4:72 7:76'],
+    [36,52,55,62, '0:74 4:67'],
+    [38,53,57,64, '1:62 3:69 5:64 6:65'],
+    [34,50,53,60, '0:69 3:72 6:74'],
+    [43,53,58,62, '2:77 4:76 5:74'],
+    [36,52,55,62, '1:72 6:67 7:69'],
+    [41,52,57,60, '0:72 3:79 5:74 6:76'],
+    [40,52,55,60, '2:72 4:67 7:64'],
+    [38,53,57,60, '0:65 2:69 3:72 6:76'],
+    [33,52,55,60, '1:74 4:72'],
+    [34,53,57,62, '0:70 3:77 5:72 6:74'],
+    [41,52,57,60, '0:76 2:77 5:81'],
+    [43,50,58,65, '1:79 4:77 6:74'],
+    [36,53,55,62, '0:72 5:67'],
+    [38,53,57,64, '0:74 3:81 5:76 6:77'],
+    [34,53,57,60, '2:72 4:69 7:65'],
+    [36,52,55,62, '1:67 3:72 5:76 7:74'],
+    [41,53,57,60, '0:69 2:72 4:65']
+  ] : [
+    [38,53,57,64, '0:62 3:69 5:64 6:65'],
+    [38,53,57,60, '2:60 5:57'],
+    [36,52,55,62, '1:60 3:67 5:62 6:64'],
+    [43,53,57,62, '2:62 6:57'],
+    [38,53,57,64, '0:62 3:69 5:64 6:65'],
+    [41,52,57,60, '1:69 4:72 7:69'],
+    [36,52,55,62, '0:67 3:64 6:62'],
+    [43,50,53,57, '1:57 4:55'],
+    [34,50,53,60, '0:58 3:65 5:60 6:62'],
+    [41,52,57,60, '1:60 4:57 6:60'],
+    [43,53,58,62, '0:62 2:65 3:69 6:67'],
+    [36,52,55,62, '1:64 4:60'],
+    [33,52,55,60, '3:57 5:64 6:67'],
+    [34,50,53,57, '0:65 4:62 7:60'],
+    [43,50,53,57, '1:57 3:62 6:65'],
+    [33,52,55,62, '0:64 5:60'],
+    [38,53,57,64, '0:62 3:69 5:64 6:65'],
+    [36,52,55,62, '1:67 4:72 6:67'],
+    [43,50,53,57, '0:65 3:62 5:57 7:60'],
+    [38,53,57,64, '0:62']
+  ];
+  rows.forEach(([root,a,b,c,phrase],i) => {
+    function put(k, voice, midi, level, pan=0, offset=0) {
+      notes.push({time:(8*i+k)*beat/2 + offset,voice,midi,level,pan});
+    }
+    const end=i===19, part=i%4, soft=i===15||end;
+    const line=phrase.split(' ').map(x=>x.split(':').map(Number));
+    line.forEach(([k,p],j)=>{
+      const v=[1,.78,.65,.86][j];
+      put(k,'key',p,(thaw ? .48:.58)*v,.19,.023 + .009*Math.sin(i*3+j));
+      if(thaw && (j===0||j===3) && i%4!==3) put(k,'glass',p<71?p+12:p,.24*v,-.36,.041);
+    });
+    if (thaw) {
+      put(0,'round',root,.8);
+      put(0,'warm',a,.32,-.45,.045);
+      put(0,'warm',b,.29,.4,.11);
+      if(!soft) put(2,'warm',c,.19,-.18,.017);
+      if(part!==3&&!end) put(5,'round',root+12,.32,-.13,.03);
+      if([1,5,9,13,17].includes(i)) put(7,'glass',c+12,.13,.55);
+    } else {
+      put(0,'pluck',root,.89);
+      if(!soft) {
+        put([3,4,3,5][part],'pluck',part===2?root+12:root+7,.48,-.09,.007);
+        if(part===0||part===2) put(6,'pluck',root,.58);
+        if(part===1) put(7,'pluck',root+12,.33,.15);
+        put(1,'wood',a,.31,-.38,.018);
+        put(1,'wood',b,.23,-.17,.034);
+        if(i>2 && part!==3) put(4.5,'wood',c,.19,-.38,.01);
+        if(i>=8&&i<15) put(7,'key',b+12,.16,.5,.015);
+        for(const k of (i<3?[2,6]:part===3?[0,2,4]:[0,2,3.5,5,6])) {
+          put(k,'tick',k===2||k===6?72:63,k===2||k===6 ? .16 : .074,k%2 ? .32 : -.23,.009);
+        }
+      }
+    }
+  });
+  return {notes:notes.sort((a,b)=>a.time-b.time),length:beat*4*rows.length};
+}
+
+function synth(voice, midi, rate) {
+  // Each row gives frequency ratio, strength and 1/e decay in seconds.
+  const [attack, duration, modes] = {
+    pluck: [.004,1.25,[[1,.69,.31],[2.002,.48,.16],[3.007,.27,.102],[4.012,.10,.073],[6.027,.07,.038],[9.08,.045,.024]]],
+    wood: [.005,.66,[[1,.79,.118],[2.003,.29,.081],[3.95,.17,.046],[5.39,.065,.026]]],
+    key: [.009,2.7,[[1,.67,.59],[.9984,.18,.42],[2.001,.24,.28],[3.002,.11,.135],[4.011,.046,.086],[7.02,.02,.04]]],
+    round: [.022,2.9,[[1,.69,.74],[2.001,.32,.46],[3.003,.14,.21],[5.01,.05,.086]]],
+    warm: [.29,3.94,[[.997,.47,1.01],[1.002,.46,1.11],[1.999,.21,.79],[3.003,.09,.46],[4.002,.023,.4]]],
+    glass: [.007,3.2,[[1,.63,.71],[1.003,.26,.47],[2.72,.16,.25],[4.07,.069,.18],[5.43,.019,.087]]],
+    tick: [.001,.086,[[1,.48,.019],[1.71,.22,.009],[2.34,.25,.011],[4.12,.13,.005],[5.36,.12,.003]]]
+  }[voice];
+  const freq=440*2**((midi-69)/12), data=new Float32Array(Math.ceil(duration*rate));
+  for(const [ratio,level,tau] of modes) {
+    let amp=level, w=2*Math.PI*freq*ratio/rate, fall=Math.exp(-1/(tau*rate));
+    for (let j=0;j<data.length;j++) {
+      data[j]+=Math.sin(w*j)*amp;
+      amp*=fall;
+    }
+  }
+  for(let j=0;j<data.length;j++) {
+    data[j]*=Math.min(1,j/(attack*rate))*Math.min(1,(data.length-1-j)/(.055*rate));
+  }
+  return data;
+}
+
+const scores = [compose(false), compose(true)];
+
+// Each AudioContext owns a small sample cache. The original room and its dry
+// signal both pass through the same final gain, so the fade also stops echoes.
+export function createShiftScore(ctx, out, tone, wet, thawSeconds) {
+  const samples = new Map(), bus = ctx.createGain(), send = ctx.createGain();
+  send.gain.value = 0.22;
+  send.connect(wet);
+  bus.connect(out);
+  tone.connect(bus);
+  let previous, world, scene = '', next = 0, start = 0, pos = 0, active, deadline = 0;
+
+  function fade(value, seconds) {
+    const g = bus.gain, t = ctx.currentTime;
+    if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
+    else {
+      const current = g.value;
+      g.cancelScheduledValues?.(t);
+      g.setValueAtTime(current, t);
+    }
+    g.linearRampToValueAtTime(value, t + seconds);
+  }
+
+  function play(note, at) {
+    const key = note.voice + note.midi;
+    if (!samples.has(key)) {
+      const rate = 22050, wave = synth(note.voice, note.midi, rate);
+      const sample = ctx.createBuffer(1, wave.length, rate);
+      sample.getChannelData(0).set(wave);
+      samples.set(key, sample);
+    }
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
+    source.buffer = samples.get(key);
+    gain.gain.value = 0.32 * note.level;
+    pan.pan.value = note.pan;
+    source.connect(gain);
+    gain.connect(pan);
+    pan.connect(tone);
+    pan.connect(send);
+    source.onended = () => { source.disconnect(); gain.disconnect(); pan.disconnect(); };
+    source.start(at);
+  }
+
+  function tick(st) {
+    const t = ctx.currentTime, claims = st.claims ?? 0;
+    const menu = st.mode === 'title' || st.mode === 'end';
+    const changed = world !== st.world || claims < previous;
+    const gained = !changed && previous != null && claims > previous && !st.halt;
+    if (changed || menu) {
+      next = 0;
+      active = null;
+      if (changed) scene = '';
+    }
+    world = st.world;
+    previous = menu ? undefined : claims;
+    if (st.silent || (!menu && (st.claimed === false || ['frozen','hold','ride','dive','down'].includes(st.mode)))) {
+      if (scene !== 'quiet') fade(0, 0.46);
+      active = null;
+      return scene = 'quiet';
+    }
+    if (menu) {
+      if (scene !== st.mode) fade(1, 0.6);
+      return scene = st.mode;
+    }
+    if (gained) {
+      fade(1, 0.12);
+      next = 1;
+      active = null;
+      deadline = t + thawSeconds;
+      return scene = 'thaw';
+    }
+    if (scene === 'thaw' && t < deadline) return scene;
+    if (scene !== 'home') {
+      if (scene !== 'thaw') {
+        deadline = scene === '' ? t : t + 3;
+        if (scene !== 'quiet') fade(0, 0.46);
+      }
+      scene = 'home';
+    }
+    if (t < deadline) return scene;
+    if (active && t >= start + active.length) {
+      active = null;
+      deadline = t + 12;
+      return scene;
+    }
+    if (!active) {
+      active = scores[claims > 0 ? next : 0];
+      next = active === scores[0] ? 1 : 0;
+      pos = 0;
+      start = t + 0.025;
+      fade(1, 1.5);
+    }
+    // Schedule a short lookahead. Skip notes missed while the tab was asleep.
+    while (pos < active.notes.length && start + active.notes[pos].time <= t + 0.12) {
+      const note = active.notes[pos++], at = start + note.time;
+      if (at >= t - 0.04) play(note, Math.max(t, at));
+    }
+    return scene;
+  }
+  return tick;
+}

@@ -2,11 +2,14 @@
 // Convention for animated sprites: frame 0 is idle, frames 1..n loop while working.
 // player, runner, smelter, relay and rifle here are fallbacks: a file in assets/sprites replaces them.
 export const K = 6;
+// Goods and pictograms stay vivid so that they read against the muted machines.
+const VIVID = { ink: '#14222b', ivory: '#ece3cd', ivoryD: '#cbbfa3', ivoryL: '#fbf6e8', red: '#d94f2b', redD: '#a93519', redL: '#f07c50', brass: '#cf9b44', brassD: '#8a5f20', brassL: '#f6d892' };
 export const C = {
-  ink: '#16262e', ivory: '#ece3cd', ivoryD: '#cbbfa3', ivoryL: '#fbf6e8', red: '#d94f2b', redD: '#a93519', redL: '#f07c50',
-  brass: '#c9943a', brassD: '#8a5f20', brassL: '#f3d083', amber: '#f7b63f', amberL: '#ffeab0', petrol: '#24485a', petrolL: '#3f7086',
+  ink: '#14222b', ivory: '#c3c8c8', ivoryD: '#919ca3', ivoryL: '#e3e8e8', red: '#a9543c', redD: '#713e34', redL: '#cb805d',
+  brass: '#a07c4c', brassD: '#5d4937', brassL: '#cfb283', leaf: '#728368', leafL: '#a4ac7b', amber: '#f7b63f', amberL: '#ffeab0', petrol: '#24485a', petrolL: '#3f7086',
   iron: '#56595c', ironD: '#363b40', ironL: '#8b9194', slate: '#5f7a8a', slateD: '#3d5563', slateL: '#9db4c0', frost: '#dce7ee', warn: '#e2383a', green: '#7da63c', greenL: '#b4d25c',
 };
+const K0 = C;
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * K); c.height = Math.round(h * K); return c; };
 const LW = 1.05;
 
@@ -44,12 +47,12 @@ const one = (w, h, f) => frames(1, w, h, f);
 
 // ---------- items ----------
 function items() {
-  const A = {}, it = (k, f) => { A['item_' + k] = one(12, 12, f); };
+  const C = { ...K0, ...VIVID }, A = {}, it = (k, f) => { A['item_' + k] = one(12, 12, f); };
   const ore = (a, b, c) => p => { p.poly([[1.2, 8], [2.6, 4.6], [5.4, 3.6], [7, 6.4], [6, 10], [2.6, 10.6]], a); p.poly([[6, 9.6], [6.6, 4], [9, 2.2], [11, 5], [10.6, 9.6], [8, 10.8]], b); p.poly([[7.4, 5], [9, 3.4], [9.8, 5.2]], c, 0); p.poly([[2.6, 7], [3.6, 5.2], [5, 5.2]], c, 0); };
   const bar = (a, b, c) => p => { p.poly([[0.9, 9.6], [2.6, 4], [9.4, 4], [11.1, 9.6]], b); p.poly([[2.6, 4], [9.4, 4], [8.6, 6.6], [3.4, 6.6]], c, 0.8); p.l([[3.4, 8.4], [6, 8.4]], a, 0.7); };
-  it('iron_ore', ore('#6f8592', '#8ba0ab', '#c9d6dc')); it('copper_ore', ore('#9c5526', '#bf6e35', '#f2a873')); it('coal', ore('#2d333a', '#3d454d', '#7d8790'));
-  it('iron', p => { p.poly([[1, 9.4], [2.8, 3.4], [11, 3.4], [9.4, 9.4]], '#aebac0'); p.poly([[2.4, 7.2], [3.4, 4.4], [9.6, 4.4], [8.8, 7.2]], '#dbe3e6', 0.7); p.l([[1.2, 10.4], [9.2, 10.4]], C.ink, 1.2); });
-  it('copper', bar('#8f4a1f', '#cb7239', '#f5ab74')); it('alloy', bar('#33505f', '#5f8ca0', '#b9dbe6'));
+  it('iron_ore', ore('#6f8592', '#8ba0ab', '#c9d6dc')); it('copper_ore', ore('#9c5526', '#bf6e35', '#f2a873')); it('coal', ore('#29343f', '#3c4956', '#8ea1b0'));
+  it('iron', p => { p.poly([[1, 9.4], [2.8, 3.4], [11, 3.4], [9.4, 9.4]], '#aebfca'); p.poly([[2.4, 7.2], [3.4, 4.4], [9.6, 4.4], [8.8, 7.2]], '#e2edf4', 0.7); p.l([[1.2, 10.4], [9.2, 10.4]], C.ink, 1.2); });
+  it('copper', bar('#a96140', '#e08c5a', '#f9b48b')); it('alloy', bar('#33505f', '#5f8ca0', '#b9dbe6'));
   const shell = (x, a, b) => p => { p.rr(x, 4.4, 3.8, 6.4, 0.6, a, 0.9); p.path(g => { g.moveTo(x, 4.4); g.quadraticCurveTo(x + 1.9, -0.6, x + 3.8, 4.4); g.closePath(); }).fill(b).ink(0.9); };
   it('ammo', p => { shell(1.4, C.brass, C.brassL)(p); shell(6.6, C.brass, C.brassL)(p); }); it('ap', p => { shell(1.4, C.red, C.ironL)(p); shell(6.6, C.red, C.ironL)(p); });
   it('circuit', p => { p.rr(1, 2, 10, 8, 1, '#3e7f63'); p.rr(4, 4, 4, 4, 0.5, C.ink, 0); for (const x of [2.4, 9]) for (const y of [3.4, 5.6, 7.8]) p.r(x, y, 1, 1, C.brassL); });
@@ -63,7 +66,7 @@ function items() {
   return A;
 }
 function glyphs() {
-  const A = {}, it = (k, f) => { A['ic_' + k] = one(12, 12, f); };
+  const C = { ...K0, ...VIVID }, A = {}, it = (k, f) => { A['ic_' + k] = one(12, 12, f); };
   it('hp', p => { p.gear(6, 6, 5, 6, 0, C.red, C.ivory); });
   it('air', p => { p.rr(3, 2.6, 6, 8, 1, C.brass); p.rr(4.4, 0.9, 3.2, 1.9, 0.4, C.ironL, 0.8); for (const y of [5, 7, 9]) for (const x of [4.6, 6, 7.4]) p.o(x, y, 0.5, 0.5, C.ink, 0); });
   it('alert', p => { p.poly([[6, 1.2], [11, 10.4], [1, 10.4]], C.amber); p.l([[6, 4.6], [6, 7]], C.ink, 1.4); p.o(6, 8.9, 0.8, 0.8, C.ink, 0); });
@@ -116,7 +119,7 @@ function machines() {
   A.gun_barrel = one(20, 10, p => { p.rr(8, 1.8, 10.4, 2.6, 0.6, C.ironL, 0.9); p.rr(8, 5.6, 10.4, 2.6, 0.6, C.iron, 0.9); p.rr(1, 1, 9, 8, 2, C.red); p.rr(2.4, 2, 5, 2, 1, C.redL, 0); p.r(16, 1.6, 1.4, 6.8, C.brass); });
   A.arc = frames(3, 16, 26, (p, f) => { p.block(1, 14, 14, 11, 4, C.ivory, C.ivoryD); for (const [y, w] of [[15, 9], [11.6, 8], [8.2, 7]]) p.rr(8 - w / 2, y, w, 3, 1.4, C.brass, 0.9); p.o(8, 5, 3.8, 3.6, '#4f9ca6'); p.o(7, 4, 1.4, 1.2, '#d9f6f4', 0); if (f) { p.l(f === 1 ? [[1.4, 2], [4, 4], [2.6, 5.6], [5.4, 6]] : [[14.6, 1.6], [12.4, 4], [13.8, 5.6], [10.6, 6]], '#c8fbf6', 0.9); } });
   A.repair = frames(3, 16, 18, (p, f) => { p.block(1, 2, 14, 15, 4, C.ivory, C.petrol); p.o(8, 7.4, 4.6, 4.2, f === 2 ? C.amber : C.brass); p.r(7, 4.6, 2, 5.6, C.ink); p.r(5.2, 6.4, 5.6, 2, C.ink); });
-  A.wall = one(16, 20, p => { p.block(0.6, 1.4, 14.8, 18, 6, '#c9c0ad', '#8d8676', 1); p.l([[3, 16.4], [13, 16.4]], '#6e685b', 0.8); p.rivet(3, 4.4, C.ironL); p.rivet(13, 4.4, C.ironL); });
+  A.wall = one(16, 20, p => { p.block(0.6, 1.4, 14.8, 18, 6, '#a3aeb6', '#6a7883', 1); p.l([[3, 16.4], [13, 16.4]], '#4f5c67', 0.8); p.rivet(3, 4.4, C.ironL); p.rivet(13, 4.4, C.ironL); });
   A.hq = one(52, 62, p => {
     p.rr(2, 54, 48, 6, 1, C.iron); p.block(2, 12, 48, 46, 22, C.ivory, C.ivoryD); p.rr(6, 40, 20, 17, 1, C.ironD); for (let i = 0; i < 3; i++) p.r(6.6, 40.6 + i * 2.4, 18.8, 1.7, i % 2 ? C.redD : C.red); p.rr(8, 50, 7, 6, 0.4, '#cb7239', 0.8); p.rr(16.4, 51, 7, 5, 0.4, '#c3ced2', 0.8);
     for (const x of [30, 39.6]) { p.rr(x, 40, 7.6, 9, 0.6, C.amber); p.l([[x + 3.8, 40], [x + 3.8, 49]], C.ink, 0.8); p.l([[x, 44.4], [x + 7.6, 44.4]], C.ink, 0.8); } p.r(29.4, 52, 18.6, 2.6, C.red);
@@ -139,7 +142,7 @@ function actors() {
     p.poly([[0.8, 3], [7, 2.6], [8, 5.8], [6, 7], [1.4, 8]], '#9a6438'); p.l([[2, 4.2], [6.4, 3.8]], '#c98f57', 0.8);
     p.rr(17, 3.4, 8, 2.4, 0.6, C.ironL); p.rr(16, 2.6, 2.4, 4, 0.5, C.brass, 0.9); p.rr(22.6, 2.6, 2.6, 4, 0.6, C.iron, 0.9); p.rr(7, 2, 10, 4.8, 0.9, C.iron); p.r(8, 2.8, 8, 0.9, C.ironL); p.rr(11, 6, 4.6, 3.4, 1.2, C.red, 0.9); p.rr(10, 0.7, 3.6, 1.7, 0.4, C.brass, 0.8); for (const x of [8.6, 15.4]) p.rivet(x, 5.2);
   });
-  A.crate = one(20, 20, p => { p.block(1, 2, 18, 17, 8, '#b98a55', '#8f6639', 1); p.l([[1.6, 15], [18.4, 15]], C.ink, 0.8); p.r(3, 11.4, 2, 7, C.ironL); p.r(15, 11.4, 2, 7, C.ironL); p.sun(10, 7.6, 2.8, C.redD); });
+  A.crate = one(20, 20, p => { p.block(1, 2, 18, 17, 8, '#8f7a62', '#665546', 1); p.l([[1.6, 15], [18.4, 15]], C.ink, 0.8); p.r(3, 11.4, 2, 7, C.ironL); p.r(15, 11.4, 2, 7, C.ironL); p.sun(10, 7.6, 2.8, C.redD); });
   A.safe = one(24, 26, p => { p.rr(3, 22, 4, 3.4, 0.6, C.iron); p.rr(17, 22, 4, 3.4, 0.6, C.iron); p.block(1, 2, 22, 21, 14, C.slateL, C.slate); p.o(12, 15.6, 4.6, 4.6, C.brass); p.l([[12, 12], [12, 19]], C.ink, 1); p.l([[8.6, 15.6], [15.4, 15.6]], C.ink, 1); });
   A.lostbag = one(18, 18, p => { p.tube([[3, 16], [3, 3], [15, 3], [15, 16]], 1.5); p.rr(3.6, 5, 10.8, 11, 1.6, C.red); p.rr(3.6, 5, 10.8, 4, 1.4, C.redL, 0.8); p.r(8, 8, 2, 3.4, C.brassL); });
   A.nest = frames(3, 56, 48, (p, f) => { p.rr(3, 38, 50, 8, 1.4, C.slateD); p.block(4, 6, 48, 36, 20, C.slateL, C.slate); p.rr(14, 24, 28, 17, 1, C.ink); for (let i = 0; i < 4; i++) p.r(14.8, 25 + i * 2.6, 26.4, 1.7, C.slateD); p.haz(14, 38.4, 28, 2.6); for (const x of [9, 47]) p.o(x, 27, 2.6, 2.6, f ? C.warn : '#7a2426'); p.tube([[8, 14], [8, 3], [22, 3], [22, 10]], 3, [C.slateD, C.slate, C.slateL]); p.snow(26, 7, 22, 3); });
@@ -158,27 +161,3 @@ function actors() {
 }
 
 export function buildSprites() { return { ...items(), ...glyphs(), ...machines(), ...actors() }; }
-
-// ---------- belts ----------
-// One tile: exit direction d, entry mask (bit k = fed from the neighbour behind direction k), animation phase 0..7.
-const DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-export function beltCanvas(fast, d, mask, f) {
-  const p = new Pen(16, 16), g = p.g, bed = '#3a4145', slat = '#596167', rail = fast ? C.brass : C.ivory, railD = fast ? C.brassD : C.red;
-  const ins = [0, 1, 2, 3].filter(k => mask & (1 << k)); if (!ins.length) ins.push(d);
-  p.r(0, 0, 16, 16, bed);
-  const lane = k => { // slats of the half tile (or full tile when straight) moving in direction k
-    g.save(); g.translate(8, 8); g.rotate(k * Math.PI / 2); g.beginPath(); g.rect(-8, -8, k === d ? 16 : 8, 16); g.clip();
-    for (let x = -12 + f / 8 * 4; x < 12; x += 4) { g.fillStyle = slat; g.fillRect(x, -8, 2.3, 16); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x, -8, 0.6, 16); }
-    if (f >= 0 && k === d) { const x = ((f / 8 * 4 + 4) % 8) - 4; g.strokeStyle = fast ? C.brassL : '#a7b0b3'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 1.4, -2.6); g.lineTo(x + 1.2, 0); g.lineTo(x - 1.4, 2.6); g.stroke(); }
-    g.restore();
-  };
-  const curve = ins.length === 1 && ins[0] !== d;
-  if (curve) { // rotate the slats around the inner corner
-    const k = ins[0], cx = 8 + (DIR[d][0] - DIR[k][0]) * 8, cy = 8 + (DIR[d][1] - DIR[k][1]) * 8, a0 = Math.atan2(-DIR[d][1], -DIR[d][0]), a1 = Math.atan2(DIR[k][1], DIR[k][0]); let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-    for (let i = -1; i < 5; i++) { const t = a0 + da * ((i + f / 8) / 4); g.save(); g.translate(cx, cy); g.rotate(t); g.fillStyle = slat; g.beginPath(); g.moveTo(2, -0.3); g.lineTo(24, -2.6); g.lineTo(24, 2.6); g.lineTo(2, 0.3); g.fill(); g.restore(); }
-  } else { for (const k of ins) if (k !== d) lane(k); if (ins.includes(d) || ins.length > 1) lane(d); }
-  const open = new Set([d, ...ins.map(k => (k + 2) % 4)]);
-  for (let k = 0; k < 4; k++) if (!open.has(k)) { g.save(); g.translate(8, 8); g.rotate(k * Math.PI / 2); g.fillStyle = C.ink; g.fillRect(4.1, -8, 4, 16); g.fillStyle = k === 1 ? railD : rail; g.fillRect(5, -8, 2.3, 16); if (k !== 1) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(k === 3 || k === 0 ? 6.5 : 6.5, -8, 0.6, 16); } g.fillStyle = C.brass; g.fillRect(5.4, -0.8, 1.6, 1.6); g.restore(); }
-  for (const [x, y, a, b] of [[0, 0, 2, 3], [1, 0, 0, 3], [0, 1, 2, 1], [1, 1, 0, 1]]) if (open.has(a) && open.has(b)) { p.r(x ? 11.6 : 0, y ? 11.6 : 0, 4.4, 4.4, C.ink); p.r(x ? 12.6 : 0, y ? 12.6 : 0, 3.4, 3.4, rail); }
-  return finish(p);
-}

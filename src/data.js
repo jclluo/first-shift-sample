@@ -44,24 +44,24 @@ export const RECIPES = {
   purifier:  { m: 'assembler', in: { alloy: 15, catalyst: 10 }, out: ['purifier', 1],  t: 25, tech: 'purify' },
 };
 
-// cat: build bar category. power: draw while working. heat: contribution to wave strength.
+// cat: build bar category. time: seconds one drone needs. power: draw while working. heat: contribution to wave strength.
 export const BUILD = named({
-  belt:      { cat: '物流', size: 1, hp: 40,  cost: { iron: 1 }, logi: true },
-  fastbelt:  { cat: '物流', size: 1, hp: 60,  cost: { iron: 1, alloy: 1 }, logi: true, tech: 'fastbelt' },
-  junction:  { cat: '物流', size: 1, hp: 50,  cost: { iron: 2 }, logi: true },
-  router:    { cat: '物流', size: 1, hp: 50,  cost: { iron: 3 }, logi: true },
-  sorter:    { cat: '物流', size: 1, hp: 50,  cost: { iron: 3, copper: 1 }, logi: true },
-  unloader:  { cat: '物流', size: 1, hp: 80,  cost: { iron: 10, copper: 5 } },
-  drone:     { cat: '物流', size: 2, hp: 200, cost: { alloy: 10, circuit: 10, core: 1 }, power: 25, heat: 1, tech: 'drone' },
-  miner:     { cat: '生产', size: 2, hp: 120, cost: { iron: 10 }, heat: 1 },
-  smelter:   { cat: '生产', size: 2, hp: 150, cost: { iron: 15 }, heat: 2 },
-  generator: { cat: '生产', size: 2, hp: 150, cost: { iron: 15, copper: 10 }, heat: 3 },
-  assembler: { cat: '生产', size: 2, hp: 180, cost: { iron: 20, copper: 10, core: 1 }, power: 20, heat: 2 },
-  salvager:  { cat: '生产', size: 2, hp: 220, cost: { iron: 25, circuit: 10, core: 2 }, power: 30, heat: 4, tech: 'salvager' },
-  gun:       { cat: '防御', size: 1, hp: 220, cost: { iron: 15, copper: 10, ammo: 2 }, range: 8 },
-  arc:       { cat: '防御', size: 1, hp: 260, cost: { alloy: 8, circuit: 8, catalyst: 2 }, power: 40, range: 6.5, tech: 'arc' },
-  repair:    { cat: '防御', size: 1, hp: 160, cost: { iron: 15, circuit: 6, core: 1 }, power: 15, range: 8, tech: 'repair' },
-  wall:      { cat: '防御', size: 1, hp: 500, cost: { iron: 4 } },
+  belt:      { cat: '物流', size: 1, time: 0.03, hp: 40,  cost: { iron: 1 }, logi: true },
+  fastbelt:  { cat: '物流', size: 1, time: 0.03, hp: 60,  cost: { iron: 1, alloy: 1 }, logi: true, tech: 'fastbelt' },
+  junction:  { cat: '物流', size: 1, time: 0.1, hp: 50,  cost: { iron: 2 }, logi: true },
+  router:    { cat: '物流', size: 1, time: 0.1, hp: 50,  cost: { iron: 3 }, logi: true },
+  sorter:    { cat: '物流', size: 1, time: 0.15, hp: 50,  cost: { iron: 3, copper: 1 }, logi: true },
+  unloader:  { cat: '物流', size: 1, time: 0.5, hp: 80,  cost: { iron: 10, copper: 5 } },
+  drone:     { cat: '物流', size: 2, time: 6, hp: 200, cost: { alloy: 10, circuit: 10, core: 1 }, power: 25, heat: 1, tech: 'drone' },
+  miner:     { cat: '生产', size: 2, time: 1.4, hp: 120, cost: { iron: 10 }, heat: 1 },
+  smelter:   { cat: '生产', size: 2, time: 1.8, hp: 150, cost: { iron: 15 }, heat: 2 },
+  generator: { cat: '生产', size: 2, time: 2.2, hp: 150, cost: { iron: 15, copper: 10 }, heat: 3 },
+  assembler: { cat: '生产', size: 2, time: 2.5, hp: 180, cost: { iron: 20, copper: 10, core: 1 }, power: 20, heat: 2 },
+  salvager:  { cat: '生产', size: 2, time: 6, hp: 220, cost: { iron: 25, circuit: 10, core: 2 }, power: 30, heat: 4, tech: 'salvager' },
+  gun:       { cat: '防御', size: 1, time: 1.5, hp: 220, cost: { iron: 15, copper: 10, ammo: 2 }, range: 8 },
+  arc:       { cat: '防御', size: 1, time: 4, hp: 260, cost: { alloy: 8, circuit: 8, catalyst: 2 }, power: 40, range: 6.5, tech: 'arc' },
+  repair:    { cat: '防御', size: 1, time: 3, hp: 160, cost: { iron: 15, circuit: 6, core: 1 }, power: 15, range: 8, tech: 'repair' },
+  wall:      { cat: '防御', size: 1, time: 0.3, hp: 500, cost: { iron: 4 } },
   // Not directly buildable
   hq:        { size: 3, hp: 2000, cost: {}, hidden: true },
   relay:     { size: 2, hp: 800, cost: {}, power: 10, hidden: true },
@@ -79,9 +79,10 @@ export const TECH = named({
   salvager:   { cost: {}, auto: true },
 }, COPY.tech);
 
+// meta: growth between runs. Not for sale during a run; the station grants the level once that layer exists.
 export const UPGRADES = named({
   bag:    { max: 3, cost: [{ data: 2, circuit: 5 }, { data: 4, circuit: 10 }, { data: 8, alloy: 10 }] },
-  lung:   { max: 3, cost: [{ data: 2, filter: 5 }, { data: 4, filter: 10 }, { data: 8, alloy: 10 }] },
+  lung:   { meta: true, max: 3, cost: [{ data: 2, filter: 5 }, { data: 4, filter: 10 }, { data: 8, alloy: 10 }] },
   rifle:  { max: 3, cost: [{ data: 3, iron: 40 }, { data: 5, circuit: 15 }, { data: 9, alloy: 15 }] },
   armor:  { max: 3, cost: [{ data: 3, iron: 60 }, { data: 5, circuit: 15 }, { data: 9, alloy: 15 }] },
 }, COPY.upgrades);
@@ -116,6 +117,8 @@ export const NODES = [
   { x: 74, y: 45, zone: 2, item: 'catalyst', every: 7 },
   { x: 55, y: 44, zone: 2, item: 'core',     every: 16 },
   { x: 72, y: 61, zone: 2, item: 'data',     every: 13 },
+  { x: 97, y: 44, zone: 3, item: 'catalyst', every: 7 },
+  { x: 111, y: 44, zone: 3, item: 'scrap', every: 2.6 },
 ];
 
 // Ore ellipses: [oreType, cx, cy, rx, ry]; 1 iron, 2 copper, 3 coal
@@ -162,12 +165,33 @@ export const PIPES = {
   well: [105, 36], // centre of the heat well
 };
 
+// Strength of a shift by crew size: number of machines, contents of the crates, directions of a raid [least, most].
+// Machines never get tougher. The values for two to four are provisional until several people can play.
+export const SQUAD = { 1: { foes: 1, loot: 1, dirs: [1, 1] }, 2: { foes: 1.55, loot: 1.4, dirs: [1, 2] }, 3: { foes: 2.05, loot: 1.8, dirs: [2, 2] }, 4: { foes: 2.45, loot: 2.2, dirs: [2, 3] } };
+
 // Live-tunable parameters (debug menu sliders): [default, min, max, step, label]
+// Seconds of the arrival: brakes, engine off, cab door, headlights from the first glow to full, step out, boots on the ground, control.
+// The engine sample rings out until off + 0.44, so the door waits for it. shut: how long the cab door takes to close behind the rig.
+export const ARRIVAL = { brake:2.5, off:2.85, door:3.3, light:3.55, lit:4.1, step:3.85, land:4.6, ready:4.65, shut:.7, wait:1.5 };
+export const BOOT = { snow:.13, hard:.108, brush:.03, overlap:.10, pan:.06, floor:.64, runGain:1.26, tail:.345 };
+export const ARMS = { box:16, pistol:8, rifle:24, gap:.28, autoGap:.13, damage:13, reload:1.3, insert:.58, lock:1.08, reserve:10 };
+export const GAIT = { base:5.6, loadBase:.35, loadSnow:.25, walk:2.8, run:5.2, stride:1.54, runStride:1.768, homeStride:1.6, jitter:.04, fade:.6, radius:5 };
 export const TUNE_DEF = {
+  sprint:       [1, 0, 1, 1, '封冬区冲刺'],
   waveInterval: [120, 20, 300, 5,   '波次间隔 (秒)'],
   waveStrength: [1, 0, 4, 0.1,      '波次强度'],
   heatFactor:   [1, 0, 4, 0.1,      '工业热度影响'],
+  filterTank:   [45, 15, 180, 5,    '滤芯主仓 (秒)'],
+  filterSpare:  [15, 5, 60, 5,      '每枚备用滤芯 (秒)'],
   filterDrain:  [1, 0, 4, 0.1,      '滤芯余量消耗'],
+  filterFill:   [5, 1, 60, 1,       '滤芯恢复 (秒/秒)'],
+  gunNoise:     [14, 0, 30, 1,      '枪声传播 (格)'],
+  torchRange:   [11, 4, 24, 0.5,    '手电距离 (格)'],
+  torchArc:     [50, 30, 360, 5,    '手电角度'],
+  footGlow:     [1.5, 0, 6, 0.25,     '近身视野 (格)'],
+  turretArc:    [140, 40, 360, 5,   '炮台扇形角度'],
+  darkness:     [0.86, 0, 1, 0.02,  '暗处黑度'],
+  windUp:       [1.5, 0, 4, 0.1,    '暗处首击前摇 (秒)'],
   alertGain:    [1, 0, 4, 0.1,      '警戒上升'],
   lootMult:     [1, 0.2, 5, 0.1,    '搜刮产出'],
   minerRate:    [1, 0.2, 8, 0.1,    '采矿速度'],
@@ -178,8 +202,21 @@ export const TUNE_DEF = {
   turretDmg:    [1, 0.1, 10, 0.1,   '炮塔伤害'],
   enemyHp:      [1, 0.1, 5, 0.1,    '拆除机机身'],
   enemySpeed:   [1, 0.2, 3, 0.1,    '拆除机速度'],
+  helperLight:  [4, 2, 12, 0.5,     '护航浮灯照明半径 (格)'],
+  helperReach:  [6, 2, 24, 1,       '护航浮灯离人距离 (格)'],
+  helperRescue: [1, 0, 5, 1,        '护航浮灯重启次数'],
+  helperDmg:    [4, 0, 30, 1,       '护航浮灯火力'],
+  buildRange:   [10, 4, 40, 1,      '施工范围 (格)'],
+  buildTime:    [1, 0, 4, 0.1,      '施工耗时'],
+  crew:         [2, 1, 8, 1,        '施工浮机数量'],
+  haulLoad:     [8, 3, 40, 1,       '浮机载货 (负重)'],
+  haulSpeed:    [8, 2, 20, 1,       '浮机送货速度 (格/秒)'],
+  mendRate:     [18, 0, 80, 2,      '浮机维修 (耐久/秒)'],
   stabTime:     [120, 5, 400, 5,    '区域稳固耗时 (秒)'],
 };
+
+// Defaults that changed after the version that wrote a save. Values set by hand in the debug menu are left alone.
+export const RETUNED = { torchArc: 90, helperLight: 5, helperReach: 14 };
 
 // Milestones. d says what counts as done, not how to do it: finding out is the game.
 export const OBJECTIVES = [
@@ -197,4 +234,4 @@ export const OBJECTIVES = [
   s => [s.claimedCount() - 1, 2],
   s => [(s.stats.auto.purifier || 0) || s.kitCount('purifier') || (s.won ? 1 : 0), 1],
   s => [s.won ? 1 : 0, 1],
-].map((p, i) => ({ ...COPY.objectives[i], p }));
+].map((p, i) => ({ ...COPY.objectives[i], p, auto: [0, 1, 3, 6, 9, 10].includes(i) })); // auto: only goods that arrive on their own count

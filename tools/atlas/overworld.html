@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>春班 · 可玩原型</title>
+<meta name="claude:search" content="俯视角合作游戏《春班 · FIRST SHIFT》的可玩预览原型。从一盏灯开始，在一张程序生成的盆地大地图上逐区回暖，雪山、松林、河谷与海湾依次显露；另含夜间搜刮、冰面物流、破冰列车三段可操作试玩。冷灰蓝风雪与暖黄灯光的画面，类似战略地图加工厂与塔防的混合体。">
+<style>
+:root{color-scheme:dark;--night:#0b1118;--plate:#141c25;--line:#2c3946;--ice:#a9bccb;--ink:#e9eef2;--lamp:#ffb950;--rust:#cf6236;--paper:#e6dfcd;--pi:#2a2620;--core:#56d2d6;
+--sans:"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei","WenQuanYi Zen Hei",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:15px/1.6 var(--sans)}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--plate);border-radius:4px;min-height:44px;padding:8px 14px}
+button:hover{border-color:var(--ice)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+button.go{background:var(--lamp);border-color:var(--lamp);color:#22160a;font-weight:700}
+button.go:hover{background:#ffcb78}
+button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+#load{position:fixed;inset:0;z-index:20;display:grid;place-content:center;gap:14px;background:var(--night);text-align:center;padding:24px;transition:opacity .9s}
+#load h1{margin:0;font-size:clamp(34px,7vw,52px);line-height:1.05;letter-spacing:.06em}
+#load p{margin:0;color:var(--ice)}
+#load i{display:block;height:3px;background:#22303c;width:min(320px,70vw);margin:auto}
+#load i b{display:block;height:100%;width:0;background:var(--lamp)}
+#top{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;padding:14px 20px 34px;pointer-events:none;background:linear-gradient(#0b1118e6,#0b111899 55%,#0b111800)}
+#top h1{margin:0;font-size:22px;letter-spacing:.08em;line-height:1.2}
+#top h1 small{font-size:13px;font-weight:400;letter-spacing:.04em;color:var(--ice);margin-left:8px}
+#stats{text-shadow:0 1px 3px #000,0 0 8px #000;display:flex;flex-wrap:wrap;gap:2px 22px;font-size:14px;color:var(--ice)}
+#stats b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}
+#stats .hot b{color:var(--lamp)}
+#panel{position:fixed;right:16px;top:64px;width:340px;max-height:calc(100% - 170px);overflow:auto;background:#121a23f2;border:1px solid var(--line);border-radius:6px;padding:18px 18px 16px}
+#panel h2{margin:0 0 2px;font-size:22px;line-height:1.25}
+#panel .sub{color:var(--ice);font-size:14px;margin:0 0 10px}
+#panel p{margin:0 0 10px}
+#panel dl{margin:0 0 12px;display:grid;grid-template-columns:4.6em 1fr;gap:5px 8px;font-size:14px}
+#panel dt{color:var(--ice)}#panel dd{margin:0}
+#panel ul{list-style:none;margin:0 0 14px;padding:0;font-size:14px}
+#panel li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+#panel li span:last-child{color:var(--ice);flex:none}
+#panel li.me span:last-child{color:var(--lamp)}
+#panel .btns{display:grid;gap:8px;position:sticky;bottom:-16px;background:#121a23;padding:8px 0 16px;margin-bottom:-16px}
+#panel .x{position:absolute;right:6px;top:6px;border:0;background:none;width:44px;font-size:20px;color:var(--ice)}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:40px 16px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:linear-gradient(#0b111800,#0b1118e6);pointer-events:none}
+#bar>*{pointer-events:auto}
+#stage{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--plate)}
+#stage button{border:0;border-right:1px solid var(--line);border-radius:0;background:none;padding:8px 13px;font-size:14px;white-space:nowrap}
+#stage button:last-child{border:0}
+#stage button.on{background:var(--lamp);color:#22160a;font-weight:700}
+label.crew{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ice)}
+select{min-height:44px;background:var(--plate);border:1px solid var(--line);border-radius:4px;padding:0 10px;color:var(--ink);font-size:16px}
+#slip{position:fixed;left:20px;bottom:92px;width:min(350px,calc(100% - 32px));background:var(--paper);color:var(--pi);padding:14px 18px 16px;border-radius:2px;box-shadow:0 14px 34px #0009;transform:translateY(24px) rotate(-1.2deg);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s}
+#slip.on{opacity:1;transform:rotate(-1.2deg);pointer-events:auto}
+#slip h3{margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #8d846f;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+#slip h3 span{font-weight:400}
+#slip p{margin:0;font-size:15px;line-height:1.65}
+#slip em{position:absolute;right:14px;bottom:10px;font-style:normal;font-weight:700;color:#b23a22;border:2px solid #b23a22;border-radius:3px;padding:0 8px;transform:rotate(-7deg);opacity:.85;background:#e6dfcdcc}
+#slip p{padding-bottom:26px}
+#hud{position:fixed;inset:0;pointer-events:none}
+#obj{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));text-align:center;background:#0f161ee6;border:1px solid var(--line);border-radius:4px;padding:8px 16px;font-size:15px}
+#obj b{color:var(--lamp)}
+#mets{position:absolute;left:16px;bottom:16px;width:210px;display:grid;gap:7px;background:#0f161ed9;border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:14px}
+#mets div{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+#mets i{grid-column:1/3;height:5px;background:#26333f;border-radius:2px;overflow:hidden}
+#mets i b{display:block;height:100%;background:var(--ice)}
+#mets .w i b{background:var(--rust)}#mets .w{color:#ff9a70}
+#mets span:nth-child(2){font-variant-numeric:tabular-nums}
+#tools{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+#tools button.on{border-color:var(--lamp);color:var(--lamp)}
+#tools small{display:block;font-size:13px;color:var(--ice);line-height:1.2}
+#quit{position:absolute;right:16px;top:14px;pointer-events:auto}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 32px));text-align:center;font-size:18px;font-weight:700;text-shadow:0 1px 8px #000,0 0 2px #000;opacity:0;transition:opacity .3s}
+#toast.on{opacity:1}
+#card{position:fixed;inset:0;display:grid;place-content:center;padding:20px;background:#080d13b8;z-index:5}
+#card>div{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#121a23;border:1px solid var(--line);border-radius:6px;padding:24px 26px}
+#card h2{margin:0 0 8px;font-size:28px;line-height:1.15}
+#card p{margin:0 0 12px}
+#card ul{margin:0 0 16px;padding-left:1.2em}
+#card .btns{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:820px){
+ #panel{left:10px;right:10px;top:auto;bottom:134px;width:auto;max-height:46%}
+ #slip{left:16px;bottom:auto;top:118px}
+ #top{padding:10px 14px 24px}#top h1{font-size:19px}#stats{font-size:13px;gap:0 14px}
+ #bar{gap:8px;padding:30px 10px 10px}#stage{order:-1;width:100%}#stage button{flex:1;padding:4px 2px;font-size:13px;white-space:normal;line-height:1.3}
+ #obj{top:66px;font-size:14px}#quit{top:10px;right:10px}
+ #mets{bottom:auto;top:10px;left:10px;width:calc(100% - 130px);grid-template-columns:1fr 1fr;padding:6px 10px;font-size:13px;gap:2px 12px}
+ #obj{top:124px}#tools{width:calc(100% - 20px)}#tools button{padding:6px 10px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){#slip,#load,#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="春班大世界地图与试玩画面"></canvas>
+<div id="world">
+ <header id="top"><h1>春班<small>FIRST SHIFT，可玩原型</small></h1><div id="stats"></div></header>
+ <aside id="panel" hidden></aside>
+ <div id="slip" role="status"></div>
+ <nav id="bar"><div id="stage"></div><button id="tour">自动导览</button><label class="crew">班组人数 <select id="crew"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><button id="reset">重开</button></nav>
+</div>
+<div id="hud" hidden><div id="obj"></div><div id="mets"></div><div id="toast"></div><div id="tools"></div><button id="quit">返回大地图</button></div>
+<div id="card" hidden></div>
+<div id="load"><h1>春班</h1><p id="lt">正在接通山谷维修站</p><i><b id="lb"></b></i></div>
+<script>
+{
+'use strict';
+/* ───────── 基础工具 ───────── */
+const keys={};
+const $=id=>document.getElementById(id);
+const cv=$('c'),cx=cv.getContext('2d');
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const TAU=Math.PI*2, hyp=Math.hypot;
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const PT=new Uint8Array(512),GV=new Float32Array(256),GX=new Float32Array(256),GY=new Float32Array(256);
+{const r=rng(417);const p=[...Array(256).keys()];for(let i=255;i>0;i--){const j=r()*(i+1)|0;[p[i],p[j]]=[p[j],p[i]]}
+ for(let i=0;i<512;i++)PT[i]=p[i&255];for(let i=0;i<256;i++){GV[i]=r();const a=r()*TAU;GX[i]=Math.cos(a);GY[i]=Math.sin(a)}}
+// 值噪声 0..1（per 为可选平铺周期）
+function vn(x,y,per=256){const xi=Math.floor(x),yi=Math.floor(y);let fx=x-xi,fy=y-yi;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+ const x0=((xi%per)+per)%per&255,x1=(((xi+1)%per)+per)%per&255,y0=((yi%per)+per)%per&255,y1=(((yi+1)%per)+per)%per&255;
+ const a=GV[PT[x0+PT[y0]]],b=GV[PT[x1+PT[y0]]],c=GV[PT[x0+PT[y1]]],d=GV[PT[x1+PT[y1]]];
+ return a+(b-a)*fx+(c-a+(a-b-c+d)*fx)*fy}
+// 梯度噪声 约 -1..1
+function gn(x,y){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,X=xi&255,Y=yi&255;
+ const u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
+ const a=PT[X+PT[Y]],b=PT[((X+1)&255)+PT[Y]],c=PT[X+PT[(Y+1)&255]],d=PT[((X+1)&255)+PT[(Y+1)&255]];
+ const n0=GX[a]*fx+GY[a]*fy,n1=GX[b]*(fx-1)+GY[b]*fy,n2=GX[c]*fx+GY[c]*(fy-1),n3=GX[d]*(fx-1)+GY[d]*(fy-1);
+ const p=n0+(n1-n0)*u,q=n2+(n3-n2)*u;return(p+(q-p)*v)*1.5}
+const fbm=(x,y,o)=>{let s=0,a=.5;for(let i=0;i<o;i++){s+=a*gn(x,y);x=x*2.03+17.1;y=y*2.03+9.7;a*=.5}return s};
+const ridge=(x,y,o)=>{let s=0,a=.5,w=1;for(let i=0;i<o;i++){let n=1-Math.abs(gn(x,y));n*=n;s+=a*n*w;w=clamp(n*1.6);x=x*2.07+31.3;y=y*2.07+11.9;a*=.5}return s};
+
+/* ───────── 世界尺度：2048×1280 px，1 px ≈ 60 m，全图约 123×77 km ───────── */
+const W=2048,H=1280,GW=1024,GH=640,KM=.06;
+const REG=[
+ {id:'hq',n:'山谷维修站',t:0,at:[720,650],need:[],from:null},
+ {id:'yard',n:'旧城电车场',t:1,at:[945,610],need:['hq'],from:'hq',play:'dive'},
+ {id:'pines',n:'松涛林场',t:1,at:[540,385],need:['hq'],from:'hq'},
+ {id:'green',n:'温室河谷',t:1,at:[420,745],need:['hq'],from:'hq'},
+ {id:'works',n:'双线工业带',t:2,at:[950,395],need:['yard|pines'],from:'yard'},
+ {id:'obs',n:'北区气象观测站',t:2,at:[1010,170],need:['works'],from:'works'},
+ {id:'rift',n:'地热裂谷',t:2,at:[400,1045],need:['green'],from:'green'},
+ {id:'south',n:'十四号避难所',t:2,at:[900,965],need:['yard|green'],from:'yard'},
+ {id:'port',n:'凌汛湾',t:3,at:[1400,1010],also:[[1640,1120],[1900,1060],[1250,1130]],need:['obs','rift'],from:'south',play:'ice'},
+ {id:'pass',n:'东干线',t:4,at:[1345,585],also:[[1370,250],[1420,760]],need:['port'],from:'yard',play:'train'},
+ {id:'core',n:'中央热井',t:4,at:[1775,540],also:[[1800,200],[1850,800]],need:['pass'],from:'pass'},
+];
+const R=Object.fromEntries(REG.map((r,i)=>(r.i=i,[r.id,r])));
+const RIV=[ // 点、源头高程、宽度
+ {p:[[1000,300],[930,340],[880,430],[900,520],[960,575],[1010,640],[1080,720],[1130,800],[1230,880],[1300,960],[1400,1060]],e:.34,w:9},
+ {p:[[170,560],[300,590],[420,650],[560,690],[680,675],[790,665],[880,640],[960,640],[1010,645]],e:.26,w:6},
+ {p:[[470,900],[600,980],[760,1040],[900,1040],[1080,1060],[1240,1070],[1380,1120]],e:.2,w:6},
+ {p:[[1760,640],[1740,740],[1690,830],[1640,930],[1620,1010]],e:.2,w:6},
+];
+const RAIL={
+ yard:[[720,650],[800,632],[870,612],[945,610]],pines:[[720,650],[655,570],[590,470],[540,385]],green:[[720,650],[620,722],[510,755],[420,745]],
+ works:[[945,610],[918,540],[925,465],[950,395]],obs:[[950,395],[985,320],[968,250],[1010,170]],rift:[[420,745],[392,840],[375,950],[400,1045]],
+ south:[[945,610],[928,720],[890,850],[900,965]],port:[[900,965],[1050,985],[1220,1005],[1350,1005]],
+ pass:[[945,610],[1080,618],[1220,598],[1345,585]],core:[[1345,585],[1480,592],[1630,560],[1775,540]]};
+function spline(p,n=14){const o=[];for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],d=p[Math.min(p.length-1,i+2)];
+ for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t;o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t2+(3*b[j]-a[j]-3*c[j]+d[j])*t3)))}}
+ o.push(p[p.length-1]);return o}
+for(const k in RAIL)RAIL[k]=spline(RAIL[k]);
+for(const r of RIV)r.s=spline(r.p,12).map(([x,y],i,a)=>i&&i<a.length-1?[x+gn(x*.02,y*.02+5)*26,y+gn(x*.02+40,y*.02)*22]:[x,y]);
+
+const hg=new Float32Array(GW*GH),shg=new Float32Array(GW*GH),aog=new Float32Array(GW*GH),trk=new Float32Array(GW*GH);
+const rid=new Uint8Array(GW*GH),rid2=new Uint8Array(GW*GH),rw=new Uint8Array(GW*GH),arr=new Uint8Array(GW*GH);
+const LU=new Uint8Array(W*H*3),LF=new Uint8Array(W*H*3),LW=new Uint8Array(W*H*3),DN=new Uint8Array(W*H);
+const RD=new Float32Array(512*320).fill(1e4),RE=new Float32Array(512*320); // 河流距离与水面高程
+const cloud=mk(256,256);
+
+const seaD=(x,y)=>{ // >0 为海
+ const n=fbm(x*.0052+3,y*.0052,4)*.62;
+ const a=1-hyp((x-1670)/420,(y-1235)/300), b=Math.min((x-1700)/300,(y-960)/260);
+ return Math.max(a,b)+n*.55-.03};
+function baseH(x,y){
+ const wx=x+fbm(x*.004,y*.004,3)*70,wy=y+fbm(x*.004+50,y*.004,3)*70;
+ const N=ss(470,130,wy)*(.75+.25*ss(300,1000,wx)),We=ss(290,20,wx)*ss(980,760,wy)*.62,Ee=ss(1930,2060,wx)*ss(900,640,wy)*.6;
+ const dv=Math.exp(-(((wx-1535-40*Math.sin(wy*.008))/85)**2))*ss(900,700,wy)*(.62-.36*Math.exp(-(((wy-585)/60)**2)));
+ const cd=hyp((wx-1775)/1.12,wy-545),ring=Math.exp(-(((cd-235)/62)**2))*.5*ss(860,700,wy);
+ const rx=(wx-180)*.633+(wy-830)*.774,rd=Math.abs(-(wx-180)*.774+(wy-830)*.633),along=ss(-90,40,rx)*ss(640,480,rx);
+ const sh=Math.exp(-(((rd-104)/50)**2))*.34*along;
+ const SW=ss(1130,1290,wy)*ss(900,300,wx)*.4,SC=Math.exp(-(hyp((wx-1120)/170,(wy-1230)/90)**2))*.22;
+ const M=Math.max(N,We,Ee,dv,ring,sh,SW,SC);
+ const rg=ridge(wx*.0068,wy*.0068,6);
+ let h=.075+fbm(x*.006,y*.006,4)*.05+M*(.02+Math.pow(rg,1.35)*1.18);
+ const hill=ss(.1,.5,fbm(x*.0035+9,y*.0035,2)+.35);h+=hill*.05*(ridge(x*.012,y*.012,4));
+ h-=Math.exp(-((rd/42)**2))*along*.1;                              // 裂谷谷底
+ if(cd<175)h=lerp(h,.1+.02*vn(x*.03,y*.03),ss(185,120,cd));        // 热井盆地
+ const s=seaD(x,y);h=lerp(h,-.02-.12*ss(0,.5,s),ss(-.05,.05,s));
+ return h}
+const bil=(A,w,h,x,y)=>{x=clamp(x,0,w-1.001);y=clamp(y,0,h-1.001);const i=x|0,j=y|0,f=x-i,g=y-j,k=j*w+i;return(A[k]*(1-f)+A[k+1]*f)*(1-g)+(A[k+w]*(1-f)+A[k+w+1]*f)*g};
+function boxBlur(A,w,h,r){const B=new Float32Array(w*h);
+ for(let y=0;y<h;y++){let s=0;for(let x=-r;x<=r;x++)s+=A[y*w+clamp(x,0,w-1)];for(let x=0;x<w;x++){B[y*w+x]=s/(2*r+1);s+=A[y*w+Math.min(w-1,x+r+1)]-A[y*w+Math.max(0,x-r)]}}
+ for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=B[clamp(y,0,h-1)*w+x];for(let y=0;y<h;y++){A[y*w+x]=s/(2*r+1);s+=B[Math.min(h-1,y+r+1)*w+x]-B[Math.max(0,y-r)*w+x]}}}
+
+/* 分步生成：每步结束让出一帧，加载条才是真的 */
+async function genWorld(prog){
+ const tick=()=>new Promise(r=>setTimeout(r,0));
+ for(let y=0;y<GH;y++){for(let x=0;x<GW;x++)hg[y*GW+x]=baseH(x*2+1,y*2+1);if(y%40==0){prog(.22*y/GH,'正在测绘山脉');await tick()}}
+ for(const r of RIV)for(let i=0;i<r.s.length-1;i++){const[a,b]=r.s[i],[c,d]=r.s[i+1],L=(c-a)**2+(d-b)**2||1,x0=clamp((Math.min(a,c)-150)/4|0,0,511),x1=clamp((Math.max(a,c)+150)/4|0,0,511),y0=clamp((Math.min(b,d)-150)/4|0,0,319),y1=clamp((Math.max(b,d)+150)/4|0,0,319);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x*4+2,py=y*4+2,t=clamp(((px-a)*(c-a)+(py-b)*(d-b))/L),D=hyp(px-a-(c-a)*t,py-b-(d-b)*t),k=y*512+x;
+   if(D<RD[k]){RD[k]=D;RE[k]=r.e*(1-(i+t)/(r.s.length-1))**1.3*.75+.012}}}
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const k=y*GW+x,D=bil(RD,512,320,x/2,y/2);if(D<140&&hg[k]>0){const e=bil(RE,512,320,x/2,y/2),v=e+.00002*D*D+Math.max(0,D-26)*.0011;hg[k]=lerp(Math.min(hg[k],v),hg[k],ss(70,140,D))}}
+ // 水滴侵蚀
+ const r=rng(701),N=150000;
+ for(let n=0;n<N;n++){let x=r()*(GW-3)+1,y=r()*(GH-3)+1,dx=0,dy=0,sp=1,wa=1,sd=0;
+  for(let s=0;s<44;s++){const i=x|0,j=y|0,f=x-i,g=y-j,k=j*GW+i,a=hg[k],b=hg[k+1],c=hg[k+GW],d=hg[k+GW+1],h=a*(1-f)*(1-g)+b*f*(1-g)+c*(1-f)*g+d*f*g;if(h<0)break;
+   const gx=(b-a)*(1-g)+(d-c)*g,gy=(c-a)*(1-f)+(d-b)*f;dx=dx*.08-gx*.92;dy=dy*.08-gy*.92;const l=hyp(dx,dy);if(l<1e-7)break;dx/=l;dy/=l;
+   const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=GW-2||ny>=GH-2)break;trk[k]+=wa;
+   const nh=bil(hg,GW,GH,nx,ny),dh=nh-h,cap=Math.max(-dh,.0004)*sp*wa*3.2;
+   if(sd>cap||dh>0){const q=dh>0?Math.min(dh,sd):(sd-cap)*.3;sd-=q;hg[k]+=q*(1-f)*(1-g);hg[k+1]+=q*f*(1-g);hg[k+GW]+=q*(1-f)*g;hg[k+GW+1]+=q*f*g}
+   else{const q=Math.min((cap-sd)*.28,-dh);sd+=q;hg[k]-=q*(1-f)*(1-g)*.8;hg[k+1]-=q*f*(1-g)*.8;hg[k+GW]-=q*(1-f)*g*.8;hg[k+GW+1]-=q*f*g*.8;if(j>1&&i>1){hg[k-1]-=q*.1;hg[k-GW]-=q*.1}}
+   sp=Math.sqrt(Math.max(.01,sp*sp-dh*9));wa*=.975;x=nx;y=ny}
+  if(n%12000==0){prog(.22+.26*n/N,'正在让冰川走一遍');await tick()}}
+ // 投影阴影、环境遮蔽
+ const sw=new Float32Array(GW*GH);
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const k=y*GW+x,p=x&&y?sw[k-GW-1]-.0085:-1,h=hg[k];sw[k]=Math.max(h,p);shg[k]=ss(0,.035,sw[k]-h)}
+ aog.set(hg);boxBlur(aog,GW,GH,9);boxBlur(shg,GW,GH,1);for(let k=0;k<GW*GH;k++)aog[k]=clamp((aog[k]-hg[k])*5,-.35,.6);
+ // 区域归属与解冻到达时间
+ const mx=new Float32Array(REG.length),raw=new Float32Array(GW*GH);
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const X=x*2,Y=y*2,wx=X+fbm(X*.007,Y*.007+80,4)*95,wy=Y+fbm(X*.007+33,Y*.007,4)*95;let b=1e9,b2=1e9,bi=0,bj=0;
+  for(const g of REG){let d=hyp(wx-g.at[0],wy-g.at[1]);if(g.also)for(const s of g.also)d=Math.min(d,hyp(wx-s[0],wy-s[1]));if(g.id=='hq')d+=45;if(g.id=='obs')d-=30;if(d<b){b2=b;bj=bi;b=d;bi=g.i}else if(d<b2){b2=d;bj=g.i}}
+  const k=y*GW+x;rid[k]=bi;rid2[k]=bj;rw[k]=(.5+.5*ss(0,26,b2-b))*255;
+  const g=REG[bi],s=g.from?R[g.from].at:g.at,e=g.from?[lerp(s[0],g.at[0],.55),lerp(s[1],g.at[1],.55)]:g.at;
+  const D=bil(RD,512,320,x/2,y/2);raw[k]=hyp(X-e[0],Y-e[1])*(bi?.8+.5*vn(X*.02,Y*.02):1)+(bi?(Math.max(0,hg[k])*170-70*ss(70,0,D)):0);if(raw[k]>mx[bi])mx[bi]=raw[k]}
+ for(let k=0;k<GW*GH;k++)arr[k]=clamp(raw[k]/mx[rid[k]])*255;
+ REG.forEach(g=>{g.b=[1e9,1e9,0,0]});
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const k=y*GW+x;for(const i of[rid[k],rid2[k]]){if(i==rid2[k]&&i!=rid[k]&&rw[k]>253)continue;const b=REG[i].b;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}}
+ prog(.5,'正在归档道路与河道');await tick();
+ // 栅格化遮罩：R 河流 G 道路 B 码头
+ const mc=mk(W,H),m=mc.getContext('2d',{willReadFrequently:true});m.fillStyle='#000';m.fillRect(0,0,W,H);m.globalCompositeOperation='lighter';m.lineCap=m.lineJoin='round';
+ for(const v of RIV){for(let i=0;i<v.s.length-1;i++){m.strokeStyle='#f00';m.lineWidth=v.w*Math.min(.1+i*.02,.4+.7*i/v.s.length);m.beginPath();m.moveTo(...v.s[i]);m.lineTo(...v.s[i+1]);m.stroke()}}
+ m.strokeStyle='#0c0';m.lineWidth=1.1;for(const p of [[[720,660],[860,660],[1000,560],[1180,560],[1330,640]],[[960,640],[985,760],[930,900],[900,1000]],[[420,760],[560,850],[760,900],[900,970]],[[900,1000],[1090,1030],[1350,1020]],[[930,420],[800,480],[620,430],[540,400]],[[400,1040],[560,1100],[760,1090],[900,1000]]]){m.beginPath();spline(p,10).forEach((q,i)=>i?m.lineTo(...q):m.moveTo(...q));m.stroke()}
+ m.strokeStyle='#00f';m.lineCap='butt';m.lineWidth=5;for(const q of[[1372,1000,1446,1030],[1362,1024,1430,1062],[1390,972,1470,996]]){m.beginPath();m.moveTo(q[0],q[1]);m.lineTo(q[2],q[3]);m.stroke()}
+ const MD=m.getImageData(0,0,W,H).data;
+ // 逐像素着色
+ const HF=new Float32Array(W*3);// 三行滚动缓冲
+ const hAt=(x,y)=>{const b=bil(hg,GW,GH,(x-.5)/2,(y-.5)/2);return b+(b>0?(vn(x*.31,y*.31)-.5)*.006*(1+b*3.4)+(vn(x*.8+9,y*.8)-.5)*.0035*(1+b*3):0)};
+ const row=(y,o)=>{for(let x=0;x<W;x++)HF[o*W+x]=hAt(x,y)};row(0,0);row(0,2);
+ const LX=-.56,LY=-.56,LZ=.61;
+ for(let y=0;y<H;y++){row(Math.min(H-1,y+1),(y+1)%3);const o0=((y+2)%3)*W,o1=(y%3)*W,o2=((y+1)%3)*W;
+  for(let x=0;x<W;x++){const h=HF[o1+x],xl=x?x-1:0,xr=x<W-1?x+1:x,k=y*W+x,q=k*3,gx=(x-.5)/2,gy=(y-.5)/2;
+   let nx=(HF[o1+xl]-HF[o1+xr])*46,ny=(HF[o0+x]-HF[o2+x])*46;const il=1/Math.sqrt(nx*nx+ny*ny+1);nx*=il;ny*=il;const nz=il,slope=1-nz;
+   const sd=bil(shg,GW,GH,gx,gy),ao=bil(aog,GW,GH,gx,gy),d1=vn(x*.5,y*.5),d2=vn(x*.035+7,y*.035),d3=vn(x*.11,y*.11+4),hs=PT[(x*7+PT[y&255])&255]/255;
+   DN[k]=(d1*.5+d3*.5)*255;
+   let lit=clamp(nx*LX+ny*LY+nz*LZ)*1.42*(1-.72*sd);const occ=1-ao*.6;
+   const D=bil(RD,512,320,(x-1.5)/4,(y-1.5)/4),mr=MD[k*4]/255,mg=MD[k*4+1]/255,mb=MD[k*4+2]/255;
+   const sea=h<0&&seaD(x,y)>-.12,strm=bil(trk,GW,GH,gx,gy);
+   let r,g,b,water=0,snow=0,flat=ss(.12,.02,slope);
+   // 植被与岩石
+   const north=ss(760,250,y),line=.375-.05*north+(d2-.5)*.1;
+   snow=ss(line,line+.12,h+(d1-.5)*.07-ss(.25,.6,slope)*.13+(nx*LX+ny*LY<0?.02:-.02));
+   const forest=ss(.35,.62,fbm(x*.011,y*.011+60,3)*.8+.36+.42*north+.4*ss(420,120,x)-.55*ss(.32,.42,h)-ss(64,12,D)*.42-ss(.45,.62,slope)*.5);
+   const dry=ss(560,300,hyp((x-400)*.9,(y-1040)*1.1));
+   r=lerp(134,104,d2);g=lerp(148,130,d2);b=lerp(84,70,d2);                            // 草甸
+   r=lerp(r,166,dry*.8);g=lerp(g,120,dry*.75);b=lerp(b,74,dry*.6);                      // 裂谷赭色
+   const alp=ss(.2,.34,h);r=lerp(r,140,alp*.6);g=lerp(g,136,alp*.6);b=lerp(b,104,alp*.6);
+   const rock=ss(.2,.42,slope)+ss(.3,.44,h)*.6;const rk=clamp(rock);r=lerp(r,122+d3*26,rk);g=lerp(g,112+d3*22,rk);b=lerp(b,102+d3*20,rk);
+   // 农田
+   const pf=ss(.055,.02,slope)*(1-forest)*ss(.17,.13,h)*(1-dry*.7)*(h>.015?1:0);
+   if(pf>.2){const a=.42+.5*(vn(x*.004,y*.004)>.5?1:0),ux=x*Math.cos(a)+y*Math.sin(a),uy=-x*Math.sin(a)+y*Math.cos(a),ci=Math.floor(ux/15),cj=Math.floor(uy/9),q2=GV[PT[(ci&255)+PT[cj&255]]],ed=(ux/15-ci<.07||uy/9-cj<.1);
+    const fr=q2<.3?158:q2<.55?122:q2<.8?176:108,fg=q2<.3?164:q2<.55?150:q2<.8?160:134,fb=q2<.3?88:q2<.55?76:q2<.8?104:78,w=pf*(ed?.35:.85);r=lerp(r,fr,w);g=lerp(g,fg,w);b=lerp(b,fb,w)}
+   if(forest>.02){const tx=.62+.7*hs*d1+.22*d3;r=lerp(r,40*tx+10,forest*.94);g=lerp(g,82*tx+14,forest*.94);b=lerp(b,54*tx+12,forest*.94)}
+   let bright=1;
+   // 城市、工业带、港区
+   const cd=hyp((x-950)*.86,(y-600)*1.15),wd=hyp((x-955)*.55,(y-400)*1.25),hd=hyp(x-722,(y-648)*1.4),sdv=hyp((x-900)*.9,(y-968)*1.2),pd=hyp((x-1330)*.8,(y-985)*1.1),cod=hyp(x-1775,(y-540)*1.1);
+   const urb=Math.max(ss(128,30,cd),ss(74,22,wd)*.95,ss(30,8,hd),ss(52,12,sdv)*.8,ss(62,16,pd),ss(66,30,cod)*.7)*ss(.16,.07,slope)*(D>7?1:0);
+   if(urb>.05&&!sea){const ind=wd<80||pd<66||cod<70,a=ind?.12:x<960?.34:.16,ux=x*Math.cos(a)+y*Math.sin(a),uy=-x*Math.sin(a)+y*Math.cos(a),bw=ind?13:8,bh=ind?6:7,ci=Math.floor(ux/bw),cj=Math.floor(uy/bh),lx=ux-ci*bw,ly=uy-cj*bh,z=GV[PT[(ci*3&255)+PT[cj&255]]],z2=GV[PT[(cj*5&255)+PT[(ci+9)&255]]];
+    if(z<urb*1.15){const rd=lx<1.3||ly<1.2,av=(ci%5==0&&lx<1.6)||(cj%5==0&&ly<1.6);
+     if(rd){r=lerp(r,av?176:118,.85);g=lerp(g,av?166:116,.85);b=lerp(b,av?146:112,.85)}
+     else if(z2>.9&&!ind){r=96;g=132;b=70}
+     else{const sub=GV[PT[(ci*2+(lx>bw*.55?1:0)&255)+PT[(cj*2+(ly>bh*.55?1:0))&255]]],C=sub<.36?[222,212,190]:sub<.62?[178,98,66]:sub<.8?[196,186,170]:[146,88,64];const e=(lx>bw-1.6||ly>bh-1.4)?.55:(lx<2.3||ly<2.1)?1.12:.98;r=C[0]*e;g=C[1]*e;b=C[2]*e}
+     lit=lerp(lit,1,.4)}}
+   if(mg>.1&&!sea&&mr<.3){r=lerp(r,190,mg*.8);g=lerp(g,176,mg*.8);b=lerp(b,150,mg*.8)}
+   // 地热池
+   if(dry>.3){const rx=(x-180)*.633+(y-830)*.774,rdv=Math.abs(-(x-180)*.774+(y-830)*.633),pool=ss(.27,.36,fbm(x*.045,y*.045+3,3))*ss(46,20,rdv)*ss(20,80,rx);if(pool>0){r=lerp(r,64,pool);g=lerp(g,184,pool);b=lerp(b,178,pool)}
+    const cr=ss(.055,.0,Math.abs(gn(x*.035,y*.035)))*ss(60,20,rdv)*ss(0,60,rx)*(1-pool);r=lerp(r,214,cr*.55);g=lerp(g,132,cr*.5);b=lerp(b,64,cr*.5)}
+   if(cod<26){const p=ss(26,21,cod);r=lerp(r,58,p);g=lerp(g,62,p);b=lerp(b,66,p);if(cod<15){const c=ss(15,5,cod);r=lerp(r,90,c);g=lerp(g,226,c);b=lerp(b,224,c);bright=1+c}}
+   r=lerp(r,248,snow);g=lerp(g,246,snow);b=lerp(b,241,snow);
+   // 水体
+   const st=ss(26,95,strm)*ss(.3,.12,h)*ss(.3,.1,slope)*.75;let wa=Math.max(ss(.12,.6,mr),st*(1-urb));
+   if(sea){wa=1;const dp=clamp(-h*9);r=lerp(92,18,dp);g=lerp(178,84,dp);b=lerp(176,126,dp);const wv=(vn(x*.24,y*.5)-.5)*14;r+=wv;g+=wv;b+=wv;lit=1;}
+   else if(wa>0){const c=mr>.3?[64,142,156]:[86,146,150];r=lerp(r,c[0],wa);g=lerp(g,c[1],wa);b=lerp(b,c[2],wa);lit=lerp(lit,1,wa*.7)}
+   if(!sea&&h<.02&&seaD(x,y)>-.1){const s=ss(.022,.004,h)*(1-wa);r=lerp(r,214,s);g=lerp(g,198,s);b=lerp(b,158,s)}
+   if(mb>.5){r=176;g=160;b=138;lit=1.05}
+   // 回暖态光照：向阳暖白，背阴冰川蓝
+   const sn=1-snow*.2,L=lit*.94*sn,am=.36*occ,Lr=am*.62+L*1.05,Lg=am*.98+L*.98,Lb=am*1.5+L*.85,f=.86,gy0=(r*.3+g*.59+b*.11),sat=wa>.4||snow>.5?1:.84;r=lerp(gy0,r,sat);g=lerp(gy0,g,sat);b=lerp(gy0,b,sat);
+   LW[q]=clamp(r*Lr*f*bright,0,255);LW[q+1]=clamp(g*Lg*f*bright,0,255);LW[q+2]=clamp(b*Lb*f*bright,0,255);
+   // 封冻态：雪盖住一切，只剩地形、林缘与楼影
+   let v=150-forest*(46+34*d1)-rk*24*(1-snow)-urb*18;if(urb>.3&&!sea){v+=(r+g+b)/3<130?-34:10}
+   if(sea){const cr=Math.abs(gn(x*.045,y*.045)),c2=Math.abs(gn(x*.13+5,y*.13));v=132+(d3-.5)*22-ss(.06,0,cr)*42-ss(.05,0,c2)*18}else if(wa>.2)v=lerp(v,118,wa);
+   if(mg>.3)v-=10;
+   const Fl=sea?.62:.2+lit*.56*occ;LF[q]=clamp(v*Fl*.66+7,0,255);LF[q+1]=clamp(v*Fl*.79+13,0,255);LF[q+2]=clamp(v*Fl*.97+22,0,255);
+   if(cod<12){const c=ss(12,3,cod);LF[q]=lerp(LF[q],70,c);LF[q+1]=lerp(LF[q+1],180,c);LF[q+2]=lerp(LF[q+2],186,c)}
+   // 未知态：暴雪夜，只有极淡的山影
+   const U=.05+.13*Fl*(v/150)+.035*d2;LU[q]=U*92;LU[q+1]=U*130;LU[q+2]=U*178+4}
+  if(y%24==0){prog(.52+.46*y/H,y<400?'正在给雪山上色':y<800?'正在清点旧城街区':'正在解冻海湾测深图');await tick()}}
+ // 可平铺云雪纹理
+ {const c=cloud.getContext('2d'),I=c.createImageData(256,256);for(let y=0;y<256;y++)for(let x=0;x<256;x++){let s=0,a=.5,p=4;for(let o=0;o<5;o++){s+=a*vn(x/256*p+o*0,y/256*p,p);a*=.5;p*=2}const k=(y*256+x)*4;I.data[k]=128;I.data[k+1]=150;I.data[k+2]=178;I.data[k+3]=ss(.42,.78,s)*255}c.putImageData(I,0,0)}
+ prog(1,'')}
+/* ───────── 区域文案 ───────── */
+Object.assign(R.hq,{sub:'起手孤灯',d:'地下控制室唯一还亮着的地表设施。铁线断了三处，修通它，山谷就能先暖起来。',out:'手动取放与煤电',net:'铁板 12 /分',jobs:['接线','看炉','清雪','巡逻']});
+Object.assign(R.yard,{sub:'第一次夜潜',d:'停运的电车还在排队等拆。机芯在车厢和修理铺里，拆除机在雪底下待机。',out:'拆解机：把搜刮自动化',net:'精密机芯 6 /分',jobs:['提灯开路','撬箱背货','断后开火','装信标'],slip:['0512','仍待拆除','旧城电车已被你方擅自通电。请注意：该资产状态仍为「等待拆除」，在完成拆除前不得载客，也不得准点。']});
+Object.assign(R.pines,{sub:'可选开局方向：木与炭',d:'林线以下风小，适合先烧一批木炭。守林塔能提前看见北坡的动静。',out:'木炭滤芯：单次夜潜延长 40%',net:'木炭 45 /分',jobs:['伐木铺带','守塔照明','巡逻林缘','搬运'],slip:['0328','已归档','贵处融雪造成林场积雪资产减值 100%。请于春季到来后补办手续。春季到来时间：未定。']});
+Object.assign(R.green,{sub:'可选开局方向：地表自融',d:'地表早就开始化冻，是防冻雾机组每 6 小时把它重新冻回去。关掉它要同时扳三处阀门，或者一个人赶在雾合拢前跑完。',out:'催化剂与橡胶',net:'催化剂 9 /分',jobs:['扳一号阀','扳二号阀','扳三号阀','挡住补喷车'],slip:['0609','补喷中','监测到温室区温度异常（偏舒适）。已增派补喷。如植物仍执意生长，请逐株填写说明。']});
+Object.assign(R.works,{sub:'北线门户',d:'两条并行的重工产线，一条缺料，一条堵料。把它们接成一条，蓝图和建造无人机就能开工。',out:'蓝图复制与建造无人机',net:'钢材 90 /分',jobs:['带线总图','供电调度','守北侧隘口','无人机铺设'],slip:['0505','准予闲置','贵厂开工噪声影响了邻近废墟的安静。处理意见：请轻声冶炼。']});
+Object.assign(R.obs,{sub:'剧情中点：找回春季信号',d:'山顶只剩地基。沿齿轨把站房一节节运上去，守住校准窗口，信号就能重新发出。',out:'信号网：全图天气预报与敌情预警',net:'预报时长 +20 分',jobs:['齿轨运料','站房拼装','山脊炮位','校准天线'],slip:['0417','开始清结','春季信号已确认，感谢配合。依据条例，换季前须清结全部未完拆除工单。剩余 2,317 件，即刻开始。最后一件：中央热井。']});
+Object.assign(R.rift,{sub:'能源跃迁',d:'裂谷底部喷汽有节律。涡轮建得越靠近喷口，出力越高，也越容易被整排掀翻。',out:'地热涡轮与区域超频器',net:'电力 48 MW',jobs:['喷口计时','铺管线','超频调度','守谷口'],slip:['0623','计量有误','贵处上报的热量超出全市配额 41 倍。系统判定为笔误，已代为改为 0。']});
+Object.assign(R.south,{sub:'人住的地方',d:'第一次听见活人的声音。避难所交了 14 次换季申请，广播里还在读第 15 份的草稿。',out:'居民委托与总部改造',net:'电路板 30 /分',jobs:['护送供暖车','修通风塔','接广播线','守闸门'],slip:['0701','第 15 次驳回','换季申请缺少气象站核验码。若气象站已拆除，请由气象站出具拆除证明。']});
+Object.assign(R.port,{sub:'T3 提案：冰面会化，路会消失',d:'海湾封冻，能走也能建，但炉子、皮带和车都会把脚下的冰压薄。撑到开河那一刻，地面线全部沉没，只剩天上的航线还在运货。',out:'物流塔与无人机空运网',net:'点火核心部件 4 /分',jobs:['读冰巡线','抢建塔基','炸冰御敌','码头排产'],slip:['0820','资产灭失','海湾冰面 778 平方公里于今日灭失。请责任人说明冰的去向。']});
+Object.assign(R.pass,{sub:'终局：开过去',d:'工单正在从外圈往里清结，热井是最后一件。列车不能停：身后是风暴，前面是被扒掉一半的铁轨。',out:'移动工厂列车',net:'一次性，直通热井',jobs:['油门与锅炉','车厢排产','信标追车','前炮清障']});
+Object.assign(R.core,{sub:'最后 60 秒',d:'点火核心就位以后，全国的管网会同时回压一次。守住它。',out:'春季模式',net:'居民返回地面',jobs:['装入核心','守东侧','守西侧','稳压'],slip:['0001','请签字','全部工单已清结，本局再无可拆之物。最后一项待拆资产：冬管局。请今日早班人员签字。']});
+const STAGES=[['孤灯',[]],['T1 三向拓荒',['hq','yard','pines','green']],['T2 找回信号',['hq','yard','pines','green','works','obs','rift','south']],['T3 开河',['hq','yard','pines','green','works','obs','rift','south','port']],['T4 春天',REG.map(r=>r.id)]];
+
+/* ───────── 世界状态 ───────── */
+const comp=mk(W,H),cctx=comp.getContext('2d'),MW=512,MH=320,maskC=mk(MW,MH),mctx=maskC.getContext('2d'),fogC=mk(MW,MH),fctx=fogC.getContext('2d'),hoverC=mk(GW,GH),hctx=hoverC.getContext('2d'),frontC=mk(GW,GH),frctx=frontC.getContext('2d');
+let IMG,MIMG;const T=new Uint8Array(GW*GH),V=new Uint8Array(GW*GH);
+const LAMP=.13;
+let gaps=[0,0,0],sel=null,hover=null,crew=2,tour=false,tourT=0,orders=2317,front=0,warmPct=0,dirty=[],scene='world',time=0;
+const GAP=[[768,640],[676,592],[650,702]];
+for(const g of REG){g.p=0;g.tp=0;g.v=0;g.on=false}
+const met=g=>g.need.every(n=>n.split('|').some(k=>R[k].on));
+const known=g=>g.on||met(g);
+function setOn(g,on,instant){g.on=on;g.tp=on?1:(g.id=='hq'?LAMP:0);if(instant)g.p=g.tp}
+const F=new Float32Array(REG.length*256);
+function maskUpdate(b){ // 更新 [x0,y0,x1,y1]（半分辨率）
+ for(const g of REG)for(let a=0;a<256;a++)F[g.i*256+a]=g.p<=0?0:clamp((g.p*1.42-a/255)/.42);
+ const hq=R.hq;
+ for(let y=b[1];y<=b[3];y++)for(let x=b[0],k=y*GW+x;x<=b[2];x++,k++){const i=rid[k],j=rid2[k],w=rw[k]/255,a=arr[k],t=w*F[i*256+a]+(1-w)*F[j*256+(REG[j].p>=1?0:235)];
+  T[k]=t*255;let v=w*REG[i].v+(1-w)*REG[j].v;if(!hq.on){const d=hyp(x*2-720,(y*2-650)*1.1);v=Math.max(v*0,.75*ss(190,20,d))}V[k]=Math.max(v,t)*255}}
+function compose(x0,y0,x1,y1){ // 全分辨率像素合成
+ const D=IMG.data;for(let y=y0;y<y1;y++){const gy=y>>1,oy=(y&1)&&gy<GH-1?GW:0;for(let x=x0;x<x1;x++){const k=y*W+x,q=k*3,p=k*4,g=gy*GW+(x>>1),ox=(x&1)&&(x>>1)<GW-1?1:0;
+  let t=(T[g]+T[g+ox]+T[g+oy]+T[g+ox+oy])/1020;const v=(V[g]+V[g+ox]+V[g+oy]+V[g+ox+oy])/1020;
+  let r=LU[q]+(LF[q]-LU[q])*v,G=LU[q+1]+(LF[q+1]-LU[q+1])*v,b=LU[q+2]+(LF[q+2]-LU[q+2])*v;
+  if(t>.004){if(t<.996)t=clamp(t+(DN[k]/255-.5)*t*(1-t)*3.4);const wr=LW[q],wg=LW[q+1],wb=LW[q+2],k1=t<.5?t*2:1,k2=t<.5?0:t*2-1;
+   const mr=wr*.42+40,mg=wg*.4+30,mb=wb*.4+22;r+=(mr-r)*k1;G+=(mg-G)*k1;b+=(mb-b)*k1;r+=(wr-r)*k2;G+=(wg-G)*k2;b+=(wb-b)*k2}
+  D[p]=r;D[p+1]=G;D[p+2]=b;D[p+3]=255}}
+ cctx.putImageData(IMG,0,0,x0,y0,x1-x0,y1-y0)}
+function maskCanvas(){const d=MIMG.data;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const k=y*2*GW+x*2,p=(y*MW+x)*4;d[p+3]=T[k]}mctx.putImageData(MIMG,0,0)}
+function measure(){let c=0,f=0;const im=frctx.createImageData(GW,GH),d=im.data;
+ for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const k=y*GW+x,on=REG[rid[k]].on;if(on)c++;if(on&&hg[k]>0&&(!REG[rid[k+1]].on||!REG[rid[k-1]].on||!REG[rid[k+GW]].on||!REG[rid[k-GW]].on)){f++;const p=k*4;d[p]=255;d[p+1]=176;d[p+2]=84;d[p+3]=170}}
+ frctx.putImageData(im,0,0);front=f*KM*2*1.1;warmPct=REG.every(g=>g.on)?100:c/(GW*GH)*100;stats()}
+function setHover(g){if(g===hover)return;hover=g;hctx.clearRect(0,0,GW,GH);if(!g)return;const im=hctx.createImageData(GW,GH),d=im.data,i=g.i;
+ for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const k=y*GW+x;if(rid[k]!=i)continue;const e=rid[k+1]!=i||rid[k-1]!=i||rid[k+GW]!=i||rid[k-GW]!=i,p=k*4;d[p]=233;d[p+1]=238;d[p+2]=242;d[p+3]=e?210:16}hctx.putImageData(im,0,0)}
+
+/* ───────── 镜头 ───────── */
+const cam={x:720,y:650,z:2.6,tx:720,ty:650,tz:2.6};let VWpx=0,VHpx=0,DPR=1;
+const minZ=()=>Math.max(VWpx/W,VHpx/H);
+function resize(){DPR=Math.min(devicePixelRatio||1,2);VWpx=innerWidth;VHpx=innerHeight;cv.width=VWpx*DPR;cv.height=VHpx*DPR}
+addEventListener('resize',resize);resize();
+const clampCam=()=>{cam.tz=clamp(cam.tz,minZ(),5);const a=VWpx/2/cam.tz,b=VHpx/2/cam.tz;cam.tx=clamp(cam.tx,a,W-a);cam.ty=clamp(cam.ty,b,H-b)};
+const fly=(x,y,z)=>{cam.tx=x+(VWpx>820&&!$('panel').hidden?160/z:0);cam.ty=y+(VWpx<=820&&!$('panel').hidden?110/z:0);cam.tz=z;clampCam()};
+const s2w=(x,y)=>[(x-VWpx/2)/cam.z+cam.x,(y-VHpx/2)/cam.z+cam.y];
+
+/* ───────── 天气粒子、物流 ───────── */
+const flakes=Array.from({length:calm?60:420},()=>({x:Math.random(),y:Math.random(),s:.4+Math.random(),r:Math.random()}));
+const along=(p,t)=>{const f=clamp(t)*(p.length-1),i=Math.min(p.length-2,f|0);return[lerp(p[i][0],p[i+1][0],f-i),lerp(p[i][1],p[i+1][1],f-i),Math.atan2(p[i+1][1]-p[i][1],p[i+1][0]-p[i][0])]};
+const AIR=[[[1350,1000],[1560,1130]],[[1350,1000],[950,610]],[[400,1030],[900,965]],[[1560,1130],[1775,545]],[[950,395],[1350,1000]]];
+
+function worldUpdate(dt){
+ let ch=null;const add=b=>{ch=ch?[Math.min(ch[0],b[0]),Math.min(ch[1],b[1]),Math.max(ch[2],b[2]),Math.max(ch[3],b[3])]:b.slice()};
+ for(const g of REG){const tv=g.on?1:met(g)?.62:0;if(g.p!=g.tp){const s=dt/4.2;g.p=g.p<g.tp?Math.min(g.tp,g.p+s):Math.max(g.tp,g.p-s*3);add(g.b)}if(g.v!=tv){g.v=g.v<tv?Math.min(tv,g.v+dt/2):Math.max(tv,g.v-dt);add(g.b)}}
+ if(ch)pend=pend?[Math.min(pend[0],ch[0]),Math.min(pend[1],ch[1]),Math.max(pend[2],ch[2]),Math.max(pend[3],ch[3])]:ch;
+ // 大面积回暖时隔几帧才重算遮罩，像素合成分条进行
+ if(pend&&(!ch||++pendN>=((pend[2]-pend[0])*(pend[3]-pend[1])>260000?4:1))){ch=pend;pend=null;pendN=0;maskUpdate(ch);maskCanvas();dirty=dirty.filter(r=>!(r[1]>=ch[1]*2&&r[3]<=ch[3]*2+2&&r[0]>=ch[0]*2&&r[2]<=ch[2]*2+2));for(let y=ch[1]*2;y<ch[3]*2+2;y+=64)dirty.push([ch[0]*2,y,Math.min(W,ch[2]*2+2),Math.min(H,ch[3]*2+2,y+64)])}
+ let bud=420000;while(dirty.length&&bud>0){const r=dirty.splice(dirtyI%dirty.length,1)[0];dirtyI+=1;compose(...r);bud-=(r[2]-r[0])*(r[3]-r[1])}
+ const e=1-Math.exp(-dt*2.6);cam.x+=(cam.tx-cam.x)*e;cam.y+=(cam.ty-cam.y)*e;cam.z*=Math.pow(cam.tz/cam.z,e);cam.z=Math.max(cam.z,minZ());
+ const a=VWpx/2/cam.z,b=VHpx/2/cam.z;cam.x=clamp(cam.x,a,W-a);cam.y=clamp(cam.y,b,H-b);
+ if(R.obs.on&&!R.core.on&&orders>1){orders=Math.max(1,orders-dt*1.4);if((time*2|0)!=((time-dt)*2|0))stats()}
+ if(intro>0&&(intro-=dt)<=0&&!R.hq.on)fly(720,650,Math.max(2.4,minZ()));
+ if(tour){tourT-=dt;if(tourT<=0)tourStep()}}
+let pend=null,pendN=0,dirtyI=0,intro=0;
+
+function worldDraw(){
+ const z=cam.z,c=cx;c.setTransform(DPR,0,0,DPR,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ const ox=VWpx/2-cam.x*z,oy=VHpx/2-cam.y*z;c.translate(ox,oy);c.scale(z,z);c.drawImage(comp,0,0);
+ // 流动的风雪与云影
+ const sh=time*5;fctx.globalCompositeOperation='source-over';fctx.clearRect(0,0,MW,MH);fctx.globalAlpha=.5;
+ for(const[s,o,a]of[[1,sh%256,.5],[1.7,(sh*1.6)%435,.34]]){fctx.globalAlpha=a;const w=256*s;for(let x=-w+o;x<MW;x+=w)for(let y=-w+(o*.35)%w;y<MH;y+=w)fctx.drawImage(cloud,x,y,w,w)}
+ fctx.globalAlpha=1;fctx.globalCompositeOperation='destination-out';fctx.drawImage(maskC,0,0);c.globalAlpha=.62;c.drawImage(fogC,0,0,W,H);c.globalAlpha=1;
+ rails(c,z);
+ if(warmPct>0&&!R.core.on){c.globalAlpha=.55+.2*Math.sin(time*2);c.drawImage(frontC,0,0,W,H);c.globalAlpha=1}
+ if(hover||sel){c.globalAlpha=.8;c.drawImage(hoverC,0,0,W,H);c.globalAlpha=1}
+ landmarks(c,z);
+ // 总部灯
+ const fl=calm?1:.94+.06*Math.sin(time*7)*Math.sin(time*3.1),lr=(R.hq.on?46:88)*fl,lg=c.createRadialGradient(720,646,0,720,646,lr);lg.addColorStop(0,'rgba(255,196,104,.85)');lg.addColorStop(.18,'rgba(255,170,70,.36)');lg.addColorStop(1,'rgba(255,150,50,0)');c.globalCompositeOperation='lighter';c.globalAlpha=R.core.on?.3:1;c.fillStyle=lg;c.fillRect(620,546,200,200);c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ c.setTransform(DPR,0,0,DPR,0,0);
+ // 雪
+ c.fillStyle='#dfe9f2';for(const f of flakes){const px=((f.x+time*.035*f.s)%1)*VWpx,py=((f.y+time*.05*f.s+.01*Math.sin(time+f.r*9))%1)*VHpx,[wx,wy]=s2w(px,py),k=(clamp(wy/2,0,GH-1)|0)*GW+(clamp(wx/2,0,GW-1)|0);if(T[k]>110)continue;c.globalAlpha=.16+.4*f.r;c.fillRect(px,py,1+f.s*1.3,1+f.s*1.3)}c.globalAlpha=1;
+ const vg=c.createRadialGradient(VWpx/2,VHpx/2,Math.min(VWpx,VHpx)*.45,VWpx/2,VHpx/2,hyp(VWpx,VHpx)*.6);vg.addColorStop(0,'rgba(6,10,16,0)');vg.addColorStop(1,`rgba(6,10,16,${.62-warmPct*.0042})`);c.fillStyle=vg;c.fillRect(0,0,VWpx,VHpx);
+ labels(c,z,ox,oy)}
+
+function rails(c,z){c.lineCap='round';c.lineJoin='round';
+ for(const k in RAIL){const g=R[k],p=RAIL[k];if(!known(g))continue;const n=g.on?Math.max(2,Math.ceil(p.length*clamp(g.p*1.6))):p.length;
+  const path=m=>{c.beginPath();for(let i=0;i<m;i++)i?c.lineTo(...p[i]):c.moveTo(...p[i])};
+  path(p.length);c.strokeStyle=g.on?'rgba(38,30,26,.5)':'rgba(20,28,38,.6)';c.lineWidth=1.9;c.setLineDash(g.on?[]:[5,4]);c.stroke();c.setLineDash([]);
+  if(g.on){path(Math.min(n,p.length));c.strokeStyle='#2e2622';c.lineWidth=3;c.stroke();c.strokeStyle='#ddb46a';c.lineWidth=1.3;c.stroke()}
+  if(g.on&&g.p>=1){const L=p.length*8,t=((time*14+g.i*60)%(L*2))/L,u=t>1?2-t:t;for(let j=0;j<4;j++){const q=along(p,u-(j*5.2/L)*(t>1?-1:1));c.save();c.translate(q[0],q[1]);c.rotate(q[2]);c.fillStyle=j?'#c8bfae':'#c4552f';c.fillRect(-2.3,-1.2,4.6,2.4);c.restore()}}}
+ if(R.port.on&&R.port.p>=1)for(const[a,b]of AIR){if(b[0]==1775&&!R.core.on)continue;const L=hyp(b[0]-a[0],b[1]-a[1]);c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=.6;c.setLineDash([3,5]);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();c.setLineDash([]);
+  for(let i=0;i<L/26;i++){const t=(time*42/L+i*26/L)%1,f=i%2?t:1-t,x=lerp(a[0],b[0],f)+(i%3-1)*3,y=lerp(a[1],b[1],f)+(i%2?2:-2);c.fillStyle='rgba(10,14,20,.35)';c.fillRect(x+3,y+5,2.4,1.6);c.fillStyle='#fff6e2';c.fillRect(x-1.1,y-1.1,2.4,2.2)}}}
+
+function landmarks(c,z){const lit=g=>g.on&&g.p>.4,B=(x,y,w,h,f,s)=>{c.fillStyle='rgba(8,12,18,.4)';c.fillRect(x+1.5,y+1.5,w,h);c.fillStyle=f;c.fillRect(x,y,w,h);c.fillStyle=s;c.fillRect(x,y+h*.55,w,h*.45)};
+ const smoke=(x,y,n=5,col='240,240,238')=>{for(let i=0;i<n;i++){const t=(time*.16+i/n)%1;c.fillStyle=`rgba(${col},${.42*(1-t)})`;c.beginPath();c.arc(x+t*22+Math.sin(t*6+i)*2,y-t*13,1.4+t*5.5,0,TAU);c.fill()}};
+ {const w=lit(R.hq);B(711,640,11,7,w?'#dfd5c0':'#8d95a0',w?'#b85c38':'#5a636f');B(724,642,7,5,w?'#c96b42':'#7b8591','#4b535e');c.fillStyle='#ffcf7a';c.fillRect(714,644,1.6,1.6);c.fillRect(718,644,1.6,1.6);c.fillStyle='#fff0c8';c.beginPath();c.arc(720,637,1.3,0,TAU);c.fill();smoke(728,641,4,w?'240,236,226':'150,160,172')}
+ if(!R.hq.on)GAP.forEach((q,i)=>{if(gaps[i])return;const s=1+.3*Math.sin(time*5+i);c.strokeStyle='#ffb950';c.lineWidth=1.1;c.beginPath();c.arc(q[0],q[1],5.4*s,0,TAU);c.stroke();c.fillStyle='#fff1cc';for(let j=0;j<3;j++){const a=time*9+j*2.1+i;c.fillRect(q[0]+Math.cos(a)*3,q[1]+Math.sin(a*1.3)*3,1.1,1.1)}});
+ if(known(R.obs)){const x=1010,y=170;if(lit(R.obs)){B(x-9,y-1,18,6,'#efe6d2','#b7a98e');c.fillStyle='#f6f1e4';c.beginPath();c.arc(x,y-1,6,Math.PI,0);c.fill();c.fillStyle='#c4552f';c.fillRect(x-.8,y-7,1.6,6);const t=(time*.4)%1;c.strokeStyle=`rgba(86,210,214,${.8*(1-t)})`;c.lineWidth=1.2;c.beginPath();c.arc(x,y-4,8+t*70,0,TAU);c.stroke()}else{c.strokeStyle='#8f9dab';c.lineWidth=1;c.strokeRect(x-9,y-1,18,6);c.beginPath();c.arc(x,y-1,6,Math.PI,0);c.stroke()}}
+ if(lit(R.works)){for(const[x,y]of[[925,388],[948,404],[975,386],[990,408]]){c.fillStyle='#7c3d28';c.fillRect(x,y-7,2,8);smoke(x+1,y-7,4,'226,220,212')}}
+ if(lit(R.rift))for(const[x,y]of[[310,965],[360,1005],[420,1050],[470,1092],[520,1130]])smoke(x,y,6,'255,250,240');
+ if(lit(R.green))for(let i=0;i<9;i++){const x=388+(i%3)*22,y=728+(i/3|0)*11;c.fillStyle='rgba(10,14,20,.35)';c.fillRect(x+1,y+1,18,7);c.fillStyle='#cfe8df';c.fillRect(x,y,18,7);c.fillStyle='#8fc39a';c.fillRect(x+1,y+3.5,16,2.6)}
+ if(lit(R.south)){B(890,958,16,9,'#ded4bf','#a08f73');c.fillStyle='#2b2f34';c.fillRect(895,962,6,5)}
+ if(known(R.port)){const w=lit(R.port),P=[[1395,960],[1440,965],[1488,972],[1534,980],[1584,990]];c.strokeStyle=w?'#d8cbb2':'#77838f';c.lineWidth=4;for(const[a,b]of[[0,1],[2,2],[3,4]]){c.beginPath();c.moveTo(P[a][0]-13,P[a][1]-2);c.lineTo(P[b][0]+10,P[b][1]+2);c.stroke()}
+  c.fillStyle=w?'#a84f30':'#59636e';c.save();c.translate(1520,1070);c.rotate(.35);c.beginPath();c.moveTo(-17,-4);c.lineTo(12,-4);c.lineTo(20,0);c.lineTo(12,4);c.lineTo(-17,4);c.fill();c.fillStyle=w?'#efe6d2':'#8d98a4';c.fillRect(-14,-3,7,6);c.restore();
+  if(!w){for(const g of[R.port])if(g.v>.3){}}else for(const[x,y]of[[1350,1000],[1560,1130]]){c.fillStyle='#efe6d2';c.fillRect(x-1,y-9,2,10);c.fillStyle='#56d2d6';c.fillRect(x-2.4,y-10,4.8,2)}}
+ if(known(R.core)||R.port.on){const x=1775,y=540,w=lit(R.core),pu=.6+.4*Math.sin(time*2);c.strokeStyle=w?'#ffcf7a':'#56d2d6';for(let i=0;i<3;i++){c.globalAlpha=(w?.9:.5)*pu/(i+1);c.lineWidth=2-i*.5;c.beginPath();c.arc(x,y,10+i*7,0,TAU);c.stroke()}c.globalAlpha=1;if(w)smoke(x,y-6,8,'255,244,220')}}
+
+function labels(c,z,ox,oy){c.textAlign='center';c.textBaseline='middle';
+ for(const g of REG){if(!known(g)&&!(g.id=='core'&&R.port.on))continue;if(g.id=='hq'&&!R.hq.on)continue;let[x,y]=g.at;if(g.id=='port'){x=1600;y=1165}x=x*z+ox;y=(y)*z+oy+(g.id=='port'?0:26+6*z);if(x<-80||x>VWpx+80||y<0||y>VHpx)continue;
+  const s=g===sel||g===hover;c.font=`700 ${s?18:16}px ${FONT}`;c.lineWidth=4;c.lineJoin='round';c.strokeStyle=g.on?'rgba(22,24,22,.72)':'rgba(8,12,18,.85)';c.strokeText(g.n,x,y);c.fillStyle=g.on?'#fff8ea':'#d2dee8';c.fillText(g.n,x,y);
+  if(!g.on){c.font=`13px ${FONT}`;const t=met(g)?`T${g.t}，可派工`:'信号微弱';c.strokeText(t,x,y+19);c.fillStyle=met(g)?'#ffc46a':'#9fb2c2';c.fillText(t,x,y+19);
+   if(met(g)){const py=y-34-6*z,q=1+.16*Math.sin(time*3+g.i);c.strokeStyle='#ffb950';c.lineWidth=2;c.beginPath();c.arc(x,(g.id=='port'?y-26:py+8),9*q,0,TAU);c.stroke();c.fillStyle='#ffb950';c.beginPath();c.arc(x,(g.id=='port'?y-26:py+8),3.4,0,TAU);c.fill()}}}
+ if(!R.hq.on){const x=720*z+ox,y=650*z+oy;c.font=`700 16px ${FONT}`;const t='山谷维修站';c.lineWidth=4;c.strokeStyle='rgba(8,12,18,.85)';c.strokeText(t,x,y+20*z);c.fillStyle='#ffe3b0';c.fillText(t,x,y+20*z)}
+ // 比例尺
+ const u=[5,10,20,40].find(k=>k/KM*z>70)||40,wpx=u/KM*z,bx=VWpx>820?20:14,by=VWpx>820?VHpx-34:VHpx-150;if(VWpx>820){c.strokeStyle='#d2dee8';c.lineWidth=1.5;c.beginPath();c.moveTo(bx,by-5);c.lineTo(bx,by);c.lineTo(bx+wpx,by);c.lineTo(bx+wpx,by-5);c.stroke();c.font=`13px ${FONT}`;c.textAlign='left';c.fillStyle='#d2dee8';c.fillText(u+' 公里',bx,by-14)}}
+const FONT=getComputedStyle(document.body).fontFamily;
+
+/* ───────── 界面 ───────── */
+function stats(){const k=REG.filter(g=>g.on).length;$('stats').innerHTML=`<span>已回暖<b>${R.hq.on?warmPct.toFixed(0):'<1'}%</b></span><span>前线<b>${front.toFixed(0)} 公里</b></span><span>稳固城区<b>${k}/${REG.length}</b></span><span class="${R.obs.on&&!R.core.on?'hot':''}">未结拆除工单<b>${R.core.on?'0 件':Math.ceil(orders).toLocaleString()+' 件'+(R.obs.on?'，清结中':'，待命')}</b></span>`;
+ const cur=STAGES.findLastIndex(s=>s[1].every(i=>R[i].on));[...$('stage').children].forEach((b,i)=>b.classList.toggle('on',i==cur))}
+let slipT;function slip(g){if(!g.slip)return;clearTimeout(slipT);const s=$('slip');s.innerHTML=`<h3>冬管局回执<span>#${g.slip[0]}</span></h3><p>${g.slip[2]}</p><em>${g.slip[1]}</em>`;s.classList.add('on');slipT=setTimeout(()=>s.classList.remove('on'),tour?5200:11000)}
+$('slip').onclick=()=>$('slip').classList.remove('on');
+const WHO=['工偶甲','工偶乙','工偶丙','工偶丁'];
+function delta(g){let d=0;const i=g.i;for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const k=y*GW+x;if(rid[k]!=i||hg[k]<=0)continue;for(const o of[1,-1,GW,-GW]){const j=rid[k+o];if(j!=i)d+=REG[j].on?-1:1}}return d*KM*2*.8}
+function panel(g){sel=g;const p=$('panel');if(!g){p.hidden=true;setHover(null);return}setHover(g);
+ const ok=g.on||met(g)||g.id=='hq',miss=g.need.filter(n=>!n.split('|').some(k=>R[k].on)).map(n=>n.split('|').map(k=>R[k].n).join('或'));
+ const jobs=g.jobs.map((j,i)=>`<li class="${i<crew?'me':''}"><span>${j}</span><span>${i<crew?WHO[i]:crew<=2&&i==crew?'伴生副手':'排后完成'}</span></li>`).join('');
+ const dl=g.on?'':(()=>{const d=g.id=='hq'?0:delta(g);return g.id=='hq'?'':`<dt>前线变化</dt><dd>${d>=0?'拉长':'缩短'} ${Math.abs(d).toFixed(0)} 公里${d<0?'，顺手少守一段':''}</dd>`})();
+ p.innerHTML=`<button class="x" aria-label="关闭">×</button><h2>${g.n}</h2><p class="sub">T${g.t}，${g.sub}</p><p>${g.d}</p><dl><dt>解锁</dt><dd>${g.out}</dd><dt>${g.on?'产能快照':'稳固产出'}</dt><dd>${g.net}</dd>${dl}</dl><ul>${jobs}</ul><div class="btns"></div>`;p.hidden=false;
+ p.querySelector('.x').onclick=()=>panel(null);const b=p.querySelector('.btns'),btn=(t,f,go,dis)=>{const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.disabled=!!dis;e.onclick=f;b.append(e)};
+ if(g.on){if(g.play)btn('再玩一次这一段',()=>enter(g.play));else btn('已稳固，产出计入总部',()=>{},0,1)}
+ else if(!ok)btn('先打通：'+miss.join('、'),()=>{},0,1);
+ else if(g.id=='hq')btn('一次修好三处断线',()=>{gaps=[1,1,1];light(g)},1);
+ else{if(g.play)btn({dive:'下去搜：夜潜试玩',ice:'上冰：凌汛湾试玩',train:'发车：破冰列车试玩'}[g.play],()=>enter(g.play),1);btn(g.play?'跳过试玩，直接回暖':'派工，点亮这一片',()=>light(g),!g.play)}}
+function light(g){if(g.on)return;if(g.id=='hq')$('slip').classList.remove('on');setOn(g,true);if(g.id=='pass'&&g.viaTrain)setOn(R.core,true);measure();panel(null);
+ const all=R.core.on;fly(...(all?[1024,640,minZ()]:[g.at[0],g.at[1],Math.max(minZ()*1.45,1.15)]));setTimeout(()=>slip(all?R.core:g),1500);
+ if(!all&&!tour)setTimeout(()=>{if(scene=='world'&&!sel&&!tour)fly(g.at[0],g.at[1],Math.max(minZ()*1.12,.8))},5200)}
+function jump(i,inst){const s=STAGES[i];tour=false;$('tour').textContent='自动导览';panel(null);$('slip').classList.remove('on');for(const g of REG)setOn(g,s[1].includes(g.id)),inst&&(g.p=clamp(g.tp-.01,0));gaps=i?[1,1,1]:[0,0,0];orders=[2317,2317,2240,1108,0][i];measure();
+ if(!i){fly(720,650,minZ());intro=1.6}else fly(...[[0,0,0],[690,600,1.05],[820,620,.8],[1150,760,.8],[1024,640,.1]][i]);const last=[,'yard','obs','port','core'][i];if(last)setTimeout(()=>slip(R[last]),1400)}
+const TOUR=['hq','yard','green','pines','works','obs','rift','south','port','pass','core'];
+function tourStep(){const g=TOUR.map(i=>R[i]).find(g=>!g.on);if(!g){tour=false;$('tour').textContent='自动导览';return}if(g.id=='hq')gaps=[1,1,1];light(g);tourT=g.id=='obs'||g.id=='port'?7:5.6}
+STAGES.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>jump(i);$('stage').append(b)});
+$('tour').onclick=()=>{tour=!tour;$('tour').textContent=tour?'停止导览':'自动导览';if(tour){if(R.core.on)jump(0);tour=true;$('tour').textContent='停止导览';panel(null);tourT=1}};
+$('reset').onclick=()=>jump(0);
+$('crew').onchange=e=>{crew=+e.target.value;if(sel)panel(sel)};
+
+/* 地图输入 */
+const pts=new Map();let moved=0,pinch=0;
+const pick=(x,y)=>{const[wx,wy]=s2w(x,y);for(const g of REG)if(known(g)&&hyp((g.at[0]-wx)*cam.z,(g.at[1]-wy)*cam.z)<26)return g;const g=REG[rid[clamp(wy>>1,0,GH-1)*GW+clamp(wx>>1,0,GW-1)]];return known(g)||(g.id=='core'&&R.port.on)?g:null};
+const worldInput={
+ down(e){pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==1)moved=0;pinch=0},
+ move(e){if(!pts.has(e.pointerId)){if(e.pointerType=='mouse'&&!sel)setHover(R.hq.on?pick(e.clientX,e.clientY):null);cv.style.cursor=R.hq.on&&pick(e.clientX,e.clientY)?'pointer':'grab';return}
+  const p=pts.get(e.pointerId);if(pts.size==1){const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){cam.tx-=dx/cam.z;cam.ty-=dy/cam.z;cam.x-=dx/cam.z;cam.y-=dy/cam.z;clampCam()}}
+  p[0]=e.clientX;p[1]=e.clientY;if(pts.size==2){const[a,b]=[...pts.values()],d=hyp(a[0]-b[0],a[1]-b[1]);if(pinch){cam.tz*=d/pinch;clampCam();cam.z=cam.tz}pinch=d;moved=99}},
+ up(e){if(!pts.delete(e.pointerId)||moved>5)return;if(tour)return;if(!R.hq.on){const[wx,wy]=s2w(e.clientX,e.clientY);let i=GAP.findIndex((q,i)=>!gaps[i]&&hyp(q[0]-wx,q[1]-wy)*cam.z<34);if(i>=0){gaps[i]=1;if(gaps.every(Boolean))light(R.hq)}else if(hyp(720-wx,650-wy)<40)panel(R.hq);return}
+  panel(pick(e.clientX,e.clientY));if(sel)fly(sel.at[0],sel.at[1],Math.max(cam.tz,Math.min(1.2,minZ()*1.3)))},
+ wheel(e){const[wx,wy]=s2w(e.clientX,e.clientY),o=cam.tz;cam.tz*=Math.exp(-e.deltaY*.0014);cam.tz=clamp(cam.tz,minZ(),5);const f=o/cam.tz;cam.tx=wx+(cam.tx-wx)*f;cam.ty=wy+(cam.ty-wy)*f;clampCam()},key(){}};
+/* ───────── 试玩一：夜潜旧城（搜、打、点亮） ───────── */
+const DIVE=(()=>{const DW=2200,DH=1400,SITE=[1250,645],START=[70,905];let B=[],trams=[],trees=[],snowC,warmC,lc=mk(8,8),l=lc.getContext('2d'),S;
+ const mouse={x:0,y:0,down:false,touch:false};
+ function build(){const r=rng(512);B=[];trams=[[700,364,170,40],[905,404,170,40],[1520,890,170,40],[300,934,170,40]];
+  for(const[x0,x1]of[[150,490],[650,1090],[1420,1740],[1890,2150]])for(const[y0,y1]of[[50,310],[480,820],[1010,1340]]){const nx=x1-x0>400?3:2;for(let i=0;i<nx;i++)for(let j=0;j<2;j++){if(r()<.14)continue;const cw=(x1-x0)/nx,ch=(y1-y0)/2,g=26+r()*14;B.push([x0+i*cw+g/2,y0+j*ch+g/2,cw-g,ch-g,r()])}}
+  trees=[];for(let i=0;i<130;i++){const x=r()*DW,y=r()*DH;if(free(x,y,20)&&hyp(x-SITE[0],y-SITE[1])>120&&hyp(x-START[0],y-START[1])>90)trees.push([x,y,9+r()*9,r()])}
+  snowC=paint(0);warmC=paint(1)}
+ const rects=()=>B.concat(trams);
+ const free=(x,y,m)=>x>m&&y>m&&x<DW-m&&y<DH-m&&!rects().some(b=>x>b[0]-m&&x<b[0]+b[2]+m&&y>b[1]-m&&y<b[1]+b[3]+m);
+ function paint(warm){const c=mk(DW,DH),g=c.getContext('2d'),r=rng(9),lo=mk(DW/5,DH/5),q=lo.getContext('2d'),I=q.createImageData(lo.width,lo.height);
+  const road=(x,y)=>Math.max(ss(74,62,Math.abs(y-395)),ss(74,62,Math.abs(y-915)),ss(74,62,Math.abs(x-570)),ss(150,132,Math.abs(x-1252))*1,ss(66,54,Math.abs(x-1815)));
+  for(let y=0;y<lo.height;y++)for(let x=0;x<lo.width;x++){const X=x*5,Y=y*5,n=fbm(X*.006,Y*.006,4),n2=vn(X*.09,Y*.09),rd=road(X+n*14,Y+n*14),p=(y*lo.width+x)*4;let C;
+   if(warm){const a=[98+n2*16,122+n2*18,66+n2*10],b=[128+n2*18,120+n2*16,108+n2*14],pu=ss(.18,.3,n);C=a.map((v,i)=>lerp(v,b[i],rd));if(rd>.5&&pu)C=C.map((v,i)=>lerp(v,[104,140,156][i],pu*.8))}
+   else{const v=150+n*46+n2*14-rd*26;C=[v*.8,v*.93,v*1.12]}
+   I.data[p]=C[0];I.data[p+1]=C[1];I.data[p+2]=C[2];I.data[p+3]=255}
+  q.putImageData(I,0,0);g.imageSmoothingQuality='high';g.drawImage(lo,0,0,DW,DH);
+  // 电车轨
+  g.lineWidth=2.5;for(const y of[372,396,412,436,898,922,942,966]){g.strokeStyle=warm?'#5b4a3f':'rgba(52,64,80,.5)';g.setLineDash(warm?[]:[60,30,120,50]);g.beginPath();g.moveTo(0,y);g.lineTo(DW,y);g.stroke()}g.setLineDash([]);
+  if(warm){g.strokeStyle='rgba(70,60,52,.25)';g.lineWidth=1;for(let i=0;i<2600;i++){const x=r()*DW,y=r()*DH;if(road(x,y)>.8)g.strokeRect(x,y,9,6)}for(let i=0;i<900;i++){const x=r()*DW,y=r()*DH;if(road(x,y)<.2){g.fillStyle=['#e9d36a','#f1ebdd','#7fa552','#90b45e'][i%4];g.fillRect(x,y,3,3)}}}
+  // 变电站地台
+  g.fillStyle=warm?'#b9ab93':'#7d8a9a';g.fillRect(SITE[0]-86,SITE[1]-66,172,132);g.strokeStyle=warm?'#7a6a55':'#5c6877';g.lineWidth=4;g.strokeRect(SITE[0]-86,SITE[1]-66,172,132);for(const x of[-58,34]){g.fillStyle=warm?'#8a4a30':'#4b5665';g.fillRect(SITE[0]+x,SITE[1]-46,26,34);g.fillStyle=warm?'#d9cdb4':'#93a1b1';g.fillRect(SITE[0]+x+3,SITE[1]-54,5,10);g.fillRect(SITE[0]+x+11,SITE[1]-54,5,10);g.fillRect(SITE[0]+x+19,SITE[1]-54,5,10)}
+  for(const[x,y,s,k]of trees){g.fillStyle='rgba(8,14,22,.3)';g.beginPath();g.ellipse(x+s*.5,y+s*.5,s,s*.8,0,0,TAU);g.fill();if(warm){for(let i=0;i<6;i++){g.fillStyle=['#5f8a45','#78a254','#4e7a3c'][i%3];g.beginPath();g.arc(x+Math.cos(i*1.05+k)*s*.45,y+Math.sin(i*1.05+k)*s*.45,s*.55,0,TAU);g.fill()}if(k>.6){g.fillStyle='#f4d9dd';for(let i=0;i<8;i++)g.fillRect(x+Math.cos(i*2.4)*s*.7,y+Math.sin(i*2.4)*s*.7,2.6,2.6)}}else{g.strokeStyle='#3c4654';g.lineWidth=2;for(let i=0;i<6;i++){const a=i*1.05+k;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s);g.stroke()}}}
+  for(const b of B){const[x,y,w,h,k]=b,wh=30;g.fillStyle='rgba(8,14,22,.38)';g.fillRect(x+9,y+10,w,h);
+   g.fillStyle=warm?(k<.5?'#a85a3c':'#c9b797'):(k<.5?'#4f3d3b':'#535b66');g.fillRect(x,y+h-wh,w,wh);g.fillStyle='rgba(0,0,0,.16)';for(let i=0;i<w/9;i++)for(let j=0;j<4;j++)g.fillRect(x+i*9+(j%2)*4,y+h-wh+j*7.5,1,7);
+   for(let i=12;i<w-22;i+=26){g.fillStyle=warm?'#39505c':'#141c27';if(!warm&&(i*7+x|0)%11==0)g.fillStyle='#8a6a34';g.beginPath();g.arc(x+i+7,y+h-17,7,Math.PI,0);g.lineTo(x+i+14,y+h-4);g.lineTo(x+i,y+h-4);g.fill()}
+   const rf=warm?(k<.33?'#b8664a':k<.66?'#d9ccb1':'#8f9691'):'#93a3b6';g.fillStyle=rf;g.fillRect(x,y,w,h-wh);g.fillStyle=warm?'rgba(255,244,220,.2)':'rgba(214,228,240,.35)';g.fillRect(x,y,w,(h-wh)/2);g.fillStyle='rgba(0,0,0,.12)';if(warm)for(let i=0;i<w;i+=8)g.fillRect(x+i,y,1.5,h-wh);
+   g.strokeStyle=warm?'rgba(60,34,24,.6)':'rgba(40,52,68,.6)';g.lineWidth=2;g.strokeRect(x,y,w,h-wh);g.fillStyle=warm?'#6d6a63':'#6c7a8b';g.fillRect(x+w*.7,y+10,16,12);g.fillStyle='rgba(8,14,22,.4)';g.fillRect(x+w*.7+16,y+13,5,12);
+   if(!warm){g.fillStyle='#c0d0df';g.beginPath();g.moveTo(x-4,y+h+4);for(let i=0;i<=8;i++)g.lineTo(x+w*i/8,y+h-3-6*vn(i*1.7+x,y));g.lineTo(x+w+4,y+h+4);g.fill()}}
+  for(const[x,y,w,h]of trams){g.fillStyle='rgba(8,14,22,.4)';g.fillRect(x+6,y+8,w,h);g.fillStyle=warm?'#c4552f':'#5a4a4a';g.beginPath();g.roundRect(x,y,w,h,8);g.fill();g.fillStyle=warm?'#efe6d2':'#8493a5';g.beginPath();g.roundRect(x+6,y+6,w-12,h-14,5);g.fill();g.fillStyle=warm?'#33454e':'#18212c';for(let i=0;i<7;i++)g.fillRect(x+12+i*22,y+h-9,15,6);if(!warm){g.fillStyle='#a9bacb';g.beginPath();g.ellipse(x+w*.4,y+4,w*.42,11,0,0,TAU);g.fill()}}
+  return c}
+ const LOOT={core:['精密机芯',14],cat:['催化剂',9],doc:['档案 #0512',2],safe:['保险柜：物流无人机（T3 现成品）',6]};
+ function start(){if(!snowC)build();const r=rng(77),spots=[];let guard=0;while(spots.length<11&&guard++<9000){const x=160+r()*(DW-220),y=60+r()*(DH-120);if(free(x,y,26)&&hyp(x-START[0],y-START[1])>300&&hyp(x-SITE[0],y-SITE[1])>150&&spots.every(s=>hyp(s[0]-x,s[1]-y)>210))spots.push([x,y])}
+  spots.sort((a,b)=>a[0]-b[0]);const ty=['core','cat','core','doc','core','cat','core','core','cat','core','safe'];
+  const foes=[];guard=0;while(foes.length<9&&guard++<9000){const x=r()*DW,y=r()*DH;if(free(x,y,30)&&hyp(x-START[0],y-START[1])>420&&foes.every(f=>hyp(f.x-x,f.y-y)>230))foes.push({x,y,hp:3,st:0,h:0})}
+  S={x:START[0],y:START[1],a:0,fil:100,hp:100,ammo:30,noise:0,load:[],home:[],crates:spots.map((s,i)=>({x:s[0],y:s[1],t:ty[i]||'cat',p:0,open:0})),foes,near:[],shots:[],fx:[],cd:0,drone:0,site:0,hold:0,thaw:0,done:0,pack:null,warned:{},t:0,docs:0};
+  mouse.down=false;$('hud').style.setProperty('--x',0);
+  card('夜潜：旧城电车场',`<p>你操作的是一台遥控工偶。外面零下四十度，它不冷，但滤芯会堵。</p><ul><li>带三只<b>精密机芯</b>到中央变电站，就地装成复工信标。</li><li>撬箱和开枪会吵醒雪底下的拆除机。红眼睛亮了才算醒。</li><li>背得越重走得越慢。回左侧起点可以卸货、换滤芯。</li></ul><p>${matchMedia('(pointer:coarse)').matches?'按住屏幕：朝手指方向走。用下方按钮撬箱与开火。':'WASD 移动，鼠标瞄准，左键开火，按住 E 撬箱或装信标，Q 放无人机。'}</p>`,[['开始夜潜',()=>{},1],['返回大地图',()=>leave()]]);
+  tools([['e','撬箱 / 安装','按住 E',()=>{}],['f','开火','左键',()=>{}],['q','无人机送货','Q，需先找到',()=>drone()]]);
+  for(const[id,k]of[['t-e','e'],['t-f','fire']]){const b=$(id);b.onpointerdown=()=>{keys[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>{keys[k]=0}}}
+ function drone(){if(!S.drone||!S.load.length)return toast(S.drone?'背包是空的':'还没有无人机。听说保险柜里有一架');S.home.push(...S.load);S.fx.push({k:'drone',x:S.x,y:S.y,t:0});S.load=[];S.drone=0;toast('T3 的空运先借你用一次。背包已送回总部',3200)}
+ const mass=()=>S.load.reduce((a,t)=>a+LOOT[t][1],0);
+ function solve(o,r){for(const b of rects()){const nx=clamp(o.x,b[0],b[0]+b[2]),ny=clamp(o.y,b[1],b[1]+b[3]),dx=o.x-nx,dy=o.y-ny,d=hyp(dx,dy);if(d<r){if(d>.01){o.x=nx+dx/d*r;o.y=ny+dy/d*r}else o.y=b[1]+b[3]+r}}o.x=clamp(o.x,r,DW-r);o.y=clamp(o.y,r,DH-r)}
+ function ray(x,y,a,max,skip){const dx=Math.cos(a),dy=Math.sin(a);let m=max;for(const b of S.near){let t0=0,t1=m;for(const[p,d,lo,hi]of[[x,dx,b[0],b[0]+b[2]],[y,dy,b[1],b[1]+b[3]]]){if(Math.abs(d)<1e-6){if(p<lo||p>hi){t0=1e9;break}}else{let u=(lo-p)/d,v=(hi-p)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v)}}if(t0<=t1&&t0<m)m=t0}return m}
+ const sees=(x,y,a,b)=>{const d=hyp(a-x,b-y);return ray(x,y,Math.atan2(b-y,a-x),d)>=d-2};
+ function noise(v,x,y,rad){S.noise=Math.min(100,S.noise+v);for(const f of S.foes)if(!f.st&&hyp(f.x-x,f.y-y)<rad*(.6+S.noise/110)){f.st=1;S.fx.push({k:'!',x:f.x,y:f.y-22,t:0})}}
+ function respawn(why){if(S.load.length)S.pack={x:S.x,y:S.y,l:S.load};S.load=[];S.x=START[0];S.y=START[1];S.hp=100;S.fil=100;S.ammo=30;S.noise=0;for(const f of S.foes)if(f.st&&hyp(f.x-S.x,f.y-S.y)<500){f.st=1;solve(f,14)}toast(why+'。换一台工偶接着上，背包还在原地',3600)}
+ function update(dt){S.t+=dt;const cam=view();
+  if(!mouse.touch){const wx=(mouse.x-VWpx/2)/cam.s+cam.x,wy=(mouse.y-VHpx/2)/cam.s+cam.y;S.a=Math.atan2(wy-S.y,wx-S.x)}
+  let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(mouse.touch&&mouse.down){mx=(mouse.x-VWpx/2)/cam.s+cam.x-S.x;my=(mouse.y-VHpx/2)/cam.s+cam.y-S.y;if(hyp(mx,my)>12)S.a=Math.atan2(my,mx);else mx=my=0}
+  const ml=hyp(mx,my),m=mass(),busy=keys.e,sp=clamp(178-m*1.5,82,178)*(S.done?1.2:1);
+  if(ml&&!busy){S.x+=mx/ml*sp*dt;S.y+=my/ml*sp*dt;S.step=(S.step||0)+dt*sp/22}solve(S,11);
+  S.near=rects().filter(b=>hyp(clamp(S.x,b[0],b[0]+b[2])-S.x,clamp(S.y,b[1],b[1]+b[3])-S.y)<520);
+  const home=hyp(S.x-START[0],S.y-START[1])<95,inWarm=S.done;
+  if(home){S.fil=Math.min(100,S.fil+dt*40);S.hp=Math.min(100,S.hp+dt*30);S.ammo=30;const n=S.load.filter(t=>t!='core');if(n.length){S.home.push(...n);S.load=S.load.filter(t=>t=='core');toast('已卸货入库。机芯留在背包里，装信标要用')}}
+  else if(!inWarm){S.fil-=dt*.62*(1+m/90);for(const[v,t]of[[50,'滤芯过半：风扇开始出声'],[25,'滤芯 25%：再不回头就要硬撑了'],[10,'滤芯将尽：画面开始结霜']])if(S.fil<v&&!S.warned[v]){S.warned[v]=1;toast(t)}if(S.fil>60)S.warned={};if(S.fil<=0)return respawn('风扇停了')}
+  S.noise=Math.max(0,S.noise-dt*7);S.cd-=dt;
+  // 撬箱、捡包、安装
+  S.tip='';if(S.pack&&hyp(S.pack.x-S.x,S.pack.y-S.y)<30){S.load.push(...S.pack.l);S.pack=null;toast('捡回了上一台工偶的背包')}
+  const cr=S.crates.find(q=>!q.open&&hyp(q.x-S.x,q.y-S.y)<44),need=S.load.filter(t=>t=='core').length,atS=hyp(SITE[0]-S.x,SITE[1]-S.y)<96;
+  if(cr){S.tip=cr.t=='safe'?'按住 E 开保险柜（很吵）':'按住 E 撬箱';if(keys.e){cr.p+=dt/(cr.t=='safe'?3.2:1.5);if((S.nt=(S.nt||0)-dt)<0){S.nt=.45;noise(cr.t=='safe'?11:6,cr.x,cr.y,cr.t=='safe'?330:200)}if(cr.p>=1){cr.open=1;if(cr.t=='safe'){S.drone=1;toast('保险柜：物流无人机一架。按 Q 把整包货直接空运回家',3600)}else{S.load.push(cr.t);if(cr.t=='doc'){S.docs=1;toast('档案 #0512：电车排队待拆，前面还有 2,316 件',3400)}else toast('＋'+LOOT[cr.t][0])}}}else cr.p=Math.max(0,cr.p-dt*.5)}
+  else if(atS&&!S.site){S.tip=need>=3?'按住 E 安装复工信标':`变电站还缺 ${3-need} 只机芯`;if(need>=3&&keys.e){S.ins=(S.ins||0)+dt/2;if(S.ins>=1){S.site=1;let k=3;S.load=S.load.filter(t=>!(t=='core'&&k-->0));S.hold=20;toast('信标点着了。它们都看见了，守 20 秒',3200);for(const f of S.foes)f.st=1;for(let i=0;i<5;i++){const a=i*1.3,x=clamp(SITE[0]+Math.cos(a)*620,20,DW-20),y=clamp(SITE[1]+Math.sin(a)*560,20,DH-20),f={x,y,hp:3,st:1,h:0};solve(f,14);S.foes.push(f)}}}}
+  // 开火
+  if((mouse.down&&!mouse.touch||keys.fire)&&S.cd<=0&&S.ammo>0&&!keys.e){S.cd=.2;S.ammo--;if(mouse.touch||keys.fire){let b=1e9,t;for(const f of S.foes){const d=hyp(f.x-S.x,f.y-S.y);if(f.st&&d<b&&d<380){b=d;t=f}}if(t)S.a=Math.atan2(t.y-S.y,t.x-S.x)}
+   const a=S.a+(Math.random()-.5)*.07,wall=ray(S.x,S.y,a,520);let d=wall,h=null;for(const f of S.foes){const dx=f.x-S.x,dy=f.y-S.y,u=dx*Math.cos(a)+dy*Math.sin(a),v=Math.abs(-dx*Math.sin(a)+dy*Math.cos(a));if(u>0&&u<d&&v<17){d=u;h=f}}S.fx.push({k:'shot',x:S.x,y:S.y,a,d,t:0});noise(9,S.x,S.y,300);if(h){h.hp--;h.h=.12;h.st=1;h.x+=Math.cos(a)*7;h.y+=Math.sin(a)*7}}
+  else if(mouse.down&&!S.ammo&&!mouse.touch&&S.cd<=0){S.cd=.8;toast('没子弹了，回起点补')}
+  // 敌人
+  for(const f of S.foes){f.h-=dt;if(!f.st)continue;const tg=S.site&&!S.done&&hyp(f.x-S.x,f.y-S.y)>150?{x:SITE[0],y:SITE[1]}:S,d=hyp(tg.x-f.x,tg.y-f.y)||1;f.a=Math.atan2(tg.y-f.y,tg.x-f.x);if(d>24){let ax=(tg.x-f.x)/d,ay=(tg.y-f.y)/d;const ox=f.x,oy=f.y;if(f.sl>0){f.sl-=dt;[ax,ay]=[-ay*f.sd,ax*f.sd]}f.x+=ax*98*dt;f.y+=ay*98*dt;solve(f,14);if(hyp(f.x-ox,f.y-oy)<40*dt&&!(f.sl>0)){f.sl=.7;f.sd=Math.random()<.5?1:-1}}else if(tg===S){S.hp-=dt*24;S.hit=.2}else S.hold=Math.min(20,S.hold+dt*.35);
+   for(const g of S.foes)if(g!==f&&g.st){const e=hyp(g.x-f.x,g.y-f.y);if(e<26&&e>.1){f.x+=(f.x-g.x)/e*30*dt;f.y+=(f.y-g.y)/e*30*dt}}}
+  for(const f of S.foes)if(f.hp<=0)S.fx.push({k:'boom',x:f.x,y:f.y,t:0});S.foes=S.foes.filter(f=>f.hp>0);S.hit=(S.hit||0)-dt;if(S.hp<=0)return respawn('工偶被拆了');
+  if(S.site&&!S.done){S.hold-=dt;S.thaw=lerp(S.thaw,40+(20-S.hold)*7,dt*2);if(S.hold<=0){S.done=1;S.foes.forEach(f=>S.fx.push({k:'boom',x:f.x,y:f.y,t:0}));S.foes=[];toast('旧城回暖',4200);setTimeout(()=>{if(scene=='dive'&&S.done==1){S.done=2;card('旧城电车场，回暖',`<p>带回：${sum(S.home.concat(S.load))}。拆解机已开工，以后这片街区自己会往总部送机芯。</p><p>这就是核心承诺：第一趟你背着三只机芯摸黑走，第十小时它们每分钟自动到货六只。</p>`,[['回到大地图看它亮起来',()=>leave(R.yard),1],['再逛一会儿',()=>{}]])}},5200)}}
+  if(S.done)S.thaw+=dt*Math.max(150,S.thaw*.7);
+  for(const e of S.fx)e.t+=dt;S.fx=S.fx.filter(e=>e.t<(e.k=='shot'?.09:e.k=='drone'?2.5:.8));
+  $('t-q').classList.toggle('on',!!S.drone);
+  hud([['滤芯',Math.ceil(S.fil)+'%',S.fil/100,S.fil<25],['机体',Math.ceil(S.hp)+'%',S.hp/100,S.hp<35],['警戒',Math.round(S.noise)+'%',S.noise/100,S.noise>60],['负重',m+' 公斤',m/70,m>50],['弹药',S.ammo+' / 30',S.ammo/30,S.ammo<8]],
+   S.done?'冰雪退开了。可以四处看看，或返回大地图':S.site?`守住信标 <b>${Math.ceil(S.hold)} 秒</b>`:S.tip||(need>=3?'机芯够了，去<b>中央变电站</b>装信标':`找精密机芯 <b>${need} / 3</b>，箱子在街角和电车旁`))}
+ const sum=a=>{const o={};a.forEach(t=>o[t]=(o[t]||0)+1);return Object.keys(o).map(k=>LOOT[k][0]+' ×'+o[k]).join('、')||'三只机芯，全部装进了信标'};
+ function view(){const s=Math.max(VWpx/1500,VHpx/820,.62);const x=VWpx/s>=DW?DW/2:clamp(S.x,VWpx/2/s,DW-VWpx/2/s),y=VHpx/s>=DH?DH/2:clamp(S.y,VHpx/2/s,DH-VHpx/2/s);return{s,x,y}}
+ const blob=(g,r)=>{g.beginPath();for(let i=0;i<=72;i++){const a=i/72*TAU,q=r*(1+.16*gn(Math.cos(a)*1.7+4,Math.sin(a)*1.7)+.05*gn(Math.cos(a)*7,Math.sin(a)*7+r*.004));i?g.lineTo(SITE[0]+Math.cos(a)*q,SITE[1]+Math.sin(a)*q):g.moveTo(SITE[0]+Math.cos(a)*q,SITE[1]+Math.sin(a)*q)}g.closePath()};
+ function bot(c,x,y,a,step){c.save();c.translate(x,y);c.fillStyle='rgba(4,8,14,.45)';c.beginPath();c.ellipse(3,5,13,10,0,0,TAU);c.fill();c.rotate(a);const w=Math.sin((step||0)*3)*3;c.fillStyle='#3a332d';c.fillRect(-7+w,-10,10,5);c.fillRect(-7-w,5,10,5);const n=S.load.length;if(n){c.fillStyle='#7d6a48';c.beginPath();c.roundRect(-17-n,-8-n*.6,12+n,16+n*1.2,3);c.fill()}
+  c.fillStyle='#d98b3a';c.beginPath();c.roundRect(-9,-9,18,18,5);c.fill();c.fillStyle='#f0b565';c.fillRect(-6,-7,10,5);c.fillStyle='#4b4640';c.fillRect(6,2.5,15,3.4);c.fillStyle='#fff3cf';c.beginPath();c.arc(8,-3,3.4,0,TAU);c.fill();c.restore()}
+ function foe(c,f){c.save();c.translate(f.x,f.y);if(!f.st){c.fillStyle='rgba(40,54,72,.4)';c.beginPath();c.ellipse(4,5,21,14,0,0,TAU);c.fill();c.fillStyle='#b4c4d4';c.beginPath();c.ellipse(0,0,20,14,.2,0,TAU);c.fill();c.fillStyle='#4a535f';c.fillRect(-3,-11,12,5);c.fillStyle='#7d2a22';c.fillRect(2,-3,4,3)}else{c.fillStyle='rgba(4,8,14,.45)';c.beginPath();c.ellipse(4,6,18,14,0,0,TAU);c.fill();c.rotate(f.a||0);c.fillStyle=f.h>0?'#fff':'#3d444d';c.fillRect(-14,-14,26,7);c.fillRect(-14,7,26,7);c.fillStyle=f.h>0?'#fff':'#8d6f2c';c.beginPath();c.roundRect(-12,-9,22,18,3);c.fill();c.fillStyle='#262b31';for(let i=0;i<3;i++)c.fillRect(-9+i*6,-9,3,18);c.strokeStyle='#59626c';c.lineWidth=4;c.beginPath();c.moveTo(8,0);c.lineTo(22,Math.sin(time*9)*5);c.stroke();c.fillStyle='#ff4a2e';c.beginPath();c.arc(6,0,3.4,0,TAU);c.fill()}c.restore()}
+ function draw(){if(!S)return;const v=view(),c=cx,ox=VWpx/2-v.x*v.s,oy=VHpx/2-v.y*v.s;c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='#0b1118';c.fillRect(0,0,VWpx,VHpx);c.setTransform(DPR*v.s,0,0,DPR*v.s,ox*DPR,oy*DPR);c.drawImage(snowC,0,0);
+  if(S.thaw>1){c.save();blob(c,S.thaw+16);c.fillStyle='rgba(70,54,40,.75)';c.fill();blob(c,S.thaw);c.clip();c.drawImage(warmC,0,0);c.restore()}
+  // 起点棚屋
+  c.fillStyle='#6d4a30';c.fillRect(10,850,60,110);c.fillStyle='#d9a45c';c.fillRect(62,880,8,50);
+  for(const q of S.crates){const s=q.t=='safe';c.fillStyle='rgba(4,8,14,.4)';c.fillRect(q.x-13,q.y-8,32,24);c.fillStyle=q.open?'#55493a':s?'#5f7484':q.t=='core'?'#a9743a':'#8a7350';c.fillRect(q.x-16,q.y-12,32,24);c.fillStyle=q.open?'#2b251e':'rgba(255,240,210,.28)';c.fillRect(q.x-13,q.y-9,26,q.open?18:6);if(s&&!q.open){c.strokeStyle='#d8e6ee';c.lineWidth=2;c.beginPath();c.arc(q.x,q.y+2,5,0,TAU);c.stroke()}if(q.p>0&&!q.open){c.strokeStyle='#ffb950';c.lineWidth=4;c.beginPath();c.arc(q.x,q.y,26,-Math.PI/2,-Math.PI/2+q.p*TAU);c.stroke()}}
+  if(S.pack){c.fillStyle='#ffb950';c.fillRect(S.pack.x-8,S.pack.y-8,16,16)}
+  // 信标
+  {const[x,y]=SITE;c.strokeStyle=S.site?'#ffcf7a':'#ffb950';c.globalAlpha=S.site?1:.5+.3*Math.sin(time*3);c.lineWidth=2;c.setLineDash([8,7]);c.beginPath();c.arc(x,y,34,0,TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1;if(S.site){c.fillStyle='#c4552f';c.fillRect(x-5,y-22,10,30);c.fillStyle='#fff0c8';c.beginPath();c.arc(x,y-26,8,0,TAU);c.fill();if(!S.done){c.strokeStyle='#ffb950';c.lineWidth=5;c.beginPath();c.arc(x,y,44,-Math.PI/2,-Math.PI/2+(1-S.hold/20)*TAU);c.stroke()}}else if(S.ins>0){c.strokeStyle='#ffb950';c.lineWidth=5;c.beginPath();c.arc(x,y,44,-Math.PI/2,-Math.PI/2+S.ins*TAU);c.stroke()}}
+  for(const f of S.foes)foe(c,f);bot(c,S.x,S.y,S.a,S.step);
+  // 光照层
+  const lw=Math.ceil(VWpx/2),lh=Math.ceil(VHpx/2);if(lc.width!=lw||lc.height!=lh){lc.width=lw;lc.height=lh}l.setTransform(1,0,0,1,0,0);l.globalCompositeOperation='source-over';l.clearRect(0,0,lw,lh);l.fillStyle=`rgba(7,12,22,${S.done?Math.max(0,.93-S.thaw/1500):.93})`;l.fillRect(0,0,lw,lh);l.setTransform(v.s/2,0,0,v.s/2,ox/2,oy/2);l.globalCompositeOperation='destination-out';
+  const pt=(x,y,r,a)=>{const g=l.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');l.fillStyle=g;l.fillRect(x-r,y-r,r*2,r*2)};
+  const HALF=.5,cone=[],flick=S.fil<10?.6+.4*Math.random():1;for(let i=0;i<=90;i++){const a=S.a-HALF+i/90*HALF*2,d=Math.min(470,ray(S.x,S.y,a,470)+30);cone.push([S.x+Math.cos(a)*d,S.y+Math.sin(a)*d])}
+  const conePath=g=>{g.beginPath();g.moveTo(S.x,S.y);for(const p of cone)g.lineTo(...p);g.closePath()};
+  conePath(l);const cg=l.createRadialGradient(S.x,S.y,0,S.x,S.y,470);cg.addColorStop(0,`rgba(0,0,0,${.98*flick})`);cg.addColorStop(.55,`rgba(0,0,0,${.8*flick})`);cg.addColorStop(1,'rgba(0,0,0,0)');l.fillStyle=cg;l.fill();pt(S.x,S.y,105,.62);pt(START[0]-10,START[1],230,.95);for(const[x,y]of LAMPS)pt(x,y,120,.62);pt(...SITE,S.site?200+S.thaw*1.25:120,S.site?1:.4);
+  for(const e of S.fx)if(e.k=='shot')pt(e.x,e.y,240,.6);else if(e.k=='boom')pt(e.x,e.y,150,.8*(1-e.t));
+  c.setTransform(DPR,0,0,DPR,0,0);c.drawImage(lc,0,0,VWpx,VHpx);c.setTransform(DPR*v.s,0,0,DPR*v.s,ox*DPR,oy*DPR);
+  c.globalCompositeOperation='lighter';if(!S.done){conePath(c);const w=c.createRadialGradient(S.x,S.y,0,S.x,S.y,440);w.addColorStop(0,'rgba(255,190,100,.34)');w.addColorStop(1,'rgba(255,170,80,0)');c.fillStyle=w;c.fill()}
+  for(const[x,y,r]of[[START[0]-10,START[1],200],...LAMPS.map(p=>[...p,95])]){if(S.done)continue;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,186,92,.5)');g.addColorStop(1,'rgba(255,150,60,0)');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}c.globalCompositeOperation='source-over';
+  for(const f of S.foes)if(f.st){c.fillStyle='#ff4a2e';c.globalAlpha=.9;c.beginPath();c.arc(f.x+Math.cos(f.a||0)*6,f.y+Math.sin(f.a||0)*6,2.6,0,TAU);c.fill();c.globalAlpha=1}
+  for(const e of S.fx){if(e.k=='shot'){c.strokeStyle='#ffe9b0';c.lineWidth=2.4;c.beginPath();c.moveTo(e.x+Math.cos(e.a)*20,e.y+Math.sin(e.a)*20);c.lineTo(e.x+Math.cos(e.a)*e.d,e.y+Math.sin(e.a)*e.d);c.stroke()}else if(e.k=='boom'){c.globalAlpha=1-e.t/.8;c.fillStyle='#ffb04a';for(let i=0;i<9;i++)c.fillRect(e.x+Math.cos(i*.7)*e.t*70,e.y+Math.sin(i*.7)*e.t*70,5,5);c.globalAlpha=1}else if(e.k=='!'){c.fillStyle='#ff6a48';c.font=`700 26px ${FONT}`;c.textAlign='center';c.fillText('!',e.x,e.y-e.t*16)}else{const u=e.t/2.5;c.fillStyle='#fff6e2';c.fillRect(e.x-9-u*900,e.y-9-u*340,18,7);c.fillStyle='#c98b46';c.fillRect(e.x-6-u*900,e.y-u*340,12,10)}}
+  c.setTransform(DPR,0,0,DPR,0,0);if(!S.done){c.fillStyle='#dfe9f2';for(const f of flakes){const px=((f.x+time*.09*f.s-v.x*v.s/VWpx*.6)%1+1)%1*VWpx,py=((f.y+time*.13*f.s-v.y*v.s/VHpx*.6)%1+1)%1*VHpx;c.globalAlpha=.12+.3*f.r;c.fillRect(px,py,1+f.s*1.5,1+f.s*1.5)}c.globalAlpha=1}
+  // 屏幕边缘的目标指示
+  if(!S.done){const sx=SITE[0]*v.s+ox,sy=SITE[1]*v.s+oy;if(sx<40||sx>VWpx-40||sy<70||sy>VHpx-40){const a=Math.atan2(sy-VHpx/2,sx-VWpx/2),k=Math.min((VWpx/2-46)/Math.abs(Math.cos(a)||1e-6),(VHpx/2-90)/Math.abs(Math.sin(a)||1e-6)),x=VWpx/2+Math.cos(a)*k,y=VHpx/2+Math.sin(a)*k;c.fillStyle='#ffb950';c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(12,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.fill();c.restore();c.font=`14px ${FONT}`;c.textAlign='center';c.fillText('变电站',x-Math.cos(a)*34,y-Math.sin(a)*24+4)}}
+  const fr=S.done?0:ss(30,0,S.fil)*.8+(S.hit>0?.35:0);if(fr>0){const g=c.createRadialGradient(VWpx/2,VHpx/2,VHpx*.3,VWpx/2,VHpx/2,hyp(VWpx,VHpx)*.55);g.addColorStop(0,'rgba(200,225,240,0)');g.addColorStop(1,S.hit>0?`rgba(200,60,40,${fr})`:`rgba(200,225,240,${fr})`);c.fillStyle=g;c.fillRect(0,0,VWpx,VHpx)}}
+ const LAMPS=[[520,330],[620,860],[1120,470],[1385,850],[1760,460],[1120,985]];
+ const pos=e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.touch=e.pointerType=='touch'};
+ return{start,update,draw,rects,get S(){return S},input:{down(e){pos(e);mouse.down=true},move(e){if(e.pointerType!='touch'||mouse.down)pos(e)},up(){mouse.down=false},key(k){if(k=='q')drone()}}}})();
+/* ───────── 试玩二：凌汛湾（冰面既是地基也是倒计时） ───────── */
+const ICE=(()=>{const IW=36,IH=20,PX=14,CW=IW*PX,CH=IH*PX,CS=48;let S,img,solF,ic=mk(CW,CH),ig=ic.getContext('2d'),cell,edge,noi,sol;
+ const ISL=[[29.5,3.6,1.7],[31.6,10,1.9],[27.6,16,1.7]],ROCK=[[12.2,5.8,1.2],[15.4,13.2,1.3],[20.6,8.2,1.4],[21.6,15.4,1.1]],PIER=[[9.5,10.2],[17.4,3.4],[25,11.6]];
+ const id=(x,y)=>y*IW+x;
+ function prep(){const SF=(u,v)=>{const n=fbm(u*.55,v*.55+20,3)*1.1;let m=(5.4+n*1.3-u)*.7;for(const[a,b,r]of ISL.concat(ROCK,PIER.map(p=>[...p,.75])))m=Math.max(m,r-hyp(u-a,v-b)+n*.45);return clamp(.5+m*.9)};solF=new Float32Array(CW*CH);for(let y=0;y<CH;y++)for(let x=0;x<CW;x++)solF[y*CW+x]=SF(x/PX,y/PX);sol=new Float32Array(IW*IH);for(let y=0;y<IH;y++)for(let x=0;x<IW;x++)sol[id(x,y)]=SF(x+.5,y+.5)>.5?1:0
+  edge=new Float32Array(CW*CH);noi=new Float32Array(CW*CH);cell=new Uint8Array(CW*CH);const G=26,r=rng(820),sx=[],sy=[],nx=Math.ceil(CW/G)+2,ny=Math.ceil(CH/G)+2;for(let i=0;i<nx*ny;i++){sx.push(((i%nx)-1+r())*G);sy.push(((i/nx|0)-1+r())*G)}
+  for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){const w=6*gn(x*.05,y*.05),X=x+w,Y=y+w,ci=(X/G|0)+1,cj=(Y/G|0)+1;let a=1e9,b=1e9,n=0;for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++){if(i<0||j<0||i>=nx||j>=ny)continue;const k=j*nx+i,d=hyp(X-sx[k],Y-sy[k]);if(d<a){b=a;a=d;n=k}else if(d<b)b=d}const p=y*CW+x;edge[p]=clamp((b-a)/15);noi[p]=vn(x*.022,y*.03)*.45+vn(x*.07+y*.03,y*.2)*.35+vn(x*.35,y*.35)*.2;cell[p]=GV[n&255]*255}
+  img=ig.createImageData(CW,CH)}
+ function start(){if(!edge)prep();const th=new Float32Array(IW*IH);for(let y=0;y<IH;y++)for(let x=0;x<IW;x++)th[id(x,y)]=64+34*vn(x*.3,y*.3+4)-12*Math.exp(-(((x-22-3*Math.sin(y*.4))/3)**2));
+  S={th,belt:new Map(),tow:[],foes:[],floes:[],ore:18,got:0,air:0,tool:'belt',day:0,night:0,wave:0,open:0,front:0,drones:[],t:0,mt:0,acc:0,drag:null,px:-1e6,fx:[],done:0,sunk:0};
+  card('T3：凌汛湾',`<p>海湾冻实了，能走，也能铺带。但<b>重量、热量和爆炸都会把冰压薄</b>，矿机脚下化得最快。</p><ul><li>从三座矿岛把矿运到左岸码头。皮带免费，但会沉。</li><li>物流塔只能立在实地上（礁石、断桥墩、岸），每座 8 矿，相距 10 格以内自动连线。</li><li>夜里会回冻，也会来拆除队。炸开冰面可以让它们沉下去，顺带沉掉你的皮带。</li><li>送满 40 矿后可以主动<b>开河</b>。冰全没了以后，还能运货的才算你的产线。</li></ul>`,[['上冰',()=>{},1],['返回大地图',()=>leave()]]);
+  tools([['belt','传送带','拖动铺设，免费',()=>set('belt')],['tower','物流塔','8 矿，只能立实地',()=>set('tower')],['blast','炸冰','2 矿，沉敌',()=>set('blast')],['open','开河','送满 40 解锁',()=>breakup()]]);set('belt')}
+ function set(t){S.tool=t;for(const k of['belt','tower','blast'])$('t-'+k).classList.toggle('on',k==t)}
+ function breakup(){if(S.open)return;if(S.got<40)return toast('破冰药还没装满：'+S.got+' / 40');S.open=1;S.front=IW+3;S.foes.forEach(f=>f.doom=1);toast('开河。脚下的路要没了',3600)}
+ const cellOf=(X,Y)=>[clamp(X/CS|0,0,IW-1),clamp(Y/CS|0,0,IH-1)];
+ function view(){const pad=VWpx>820?0:70,s=Math.max(VWpx/(IW*CS),(VHpx-pad)/(IH*CS));return VWpx/VHpx<1.1?{s:(VHpx-300)/(IH*CS),x:S?.px||0,y:172}:{s:Math.min(VWpx/(IW*CS),VHpx/(IH*CS))*1.0,x:0,y:0,fit:1}}
+ function org(){const v=view(),w=IW*CS*v.s,h=IH*CS*v.s;return{s:v.s,ox:v.fit?(VWpx-w)/2:clamp(v.x,VWpx-w,0),oy:v.fit?(VHpx-h)/2:v.y}}
+ const DX=[1,0,-1,0],DY=[0,1,0,-1];
+ function place(x,y,px,py){if(S.tool!='belt')return;const k=id(x,y);if(S.th[k]<=8&&!sol[k])return;if(px!=null&&(px!=x||py!=y)){const d=Math.abs(x-px)>=Math.abs(y-py)?(x>px?0:2):(y>py?1:3);let cx0=px,cy0=py;while(cx0!=x||cy0!=y){const h=cx0!=x&&(Math.abs(x-cx0)>=Math.abs(y-cy0)),q=h?(x>cx0?0:2):(y>cy0?1:3),kk=id(cx0,cy0),o=S.belt.get(kk);if(sol[kk]||S.th[kk]>8)S.belt.set(kk,{d:q,it:o?o.it:-1});cx0+=DX[q];cy0+=DY[q]}const o=S.belt.get(k);S.belt.set(k,{d:o?o.d:d,it:o?o.it:-1})}else if(!S.belt.has(k))S.belt.set(k,{d:2,it:-1})}
+ const near=(x,y,L,r)=>L.some(q=>hyp(x-q[0],y-q[1])<r);
+ function act(x,y,X,Y){const k=id(x,y);if(S.tool=='tower'){const ex=S.tow.findIndex(t=>t.x==x&&t.y==y);if(ex>=0)return;if(!sol[k])return toast('塔基要落在实地上：礁石、断桥墩或岸边');if(S.ore<8)return toast('矿不够，还差 '+(8-S.ore));S.ore-=8;S.tow.push({x,y,cd:0});link()}
+  else if(S.tool=='blast'){if(sol[k])return toast('炸冰，别炸石头');if(S.ore<2)return toast('矿不够');S.ore-=2;for(let j=0;j<IH;j++)for(let i=0;i<IW;i++){const d=hyp(i+.5-X/CS,j+.5-Y/CS);if(d<2.4)S.th[id(i,j)]-=95*(1-d/3.2)}S.fx.push({x:X,y:Y,t:0})}}
+ function link(){const T=S.tow;for(const t of T){t.sup=near(t.x+.5,t.y+.5,ISL,2.7);t.dem=t.x<7;t.path=null}
+  const q=T.filter(t=>t.dem);q.forEach(t=>t.path=[t]);const vis=new Set(q);while(q.length){const a=q.shift();for(const b of T)if(!vis.has(b)&&hyp(a.x-b.x,a.y-b.y)<=10.5){vis.add(b);b.path=[b,...a.path];q.push(b)}}
+  if(T.some(t=>t.sup&&t.path)&&!S.told){S.told=1;toast('航线接通：无人机从矿岛直飞码头',3200)}}
+ function update(dt){S.t+=dt;if(S.drag&&!view().fit&&S.ex!=null){const w=IW*CS*view().s,m=S.ex<60?1:S.ex>VWpx-60?-1:0;if(m){S.px=clamp(clamp(S.px,VWpx-w,0)+m*260*dt,VWpx-w,0);trace(S.ex,S.ey)}}const cyc=S.t%40,n=ss(22,26,cyc)*ss(40,37,cyc);const wasN=S.night>.5;S.night=S.open?Math.max(0,S.night-dt):n;
+  if(!wasN&&S.night>.5&&!S.open){S.wave++;for(let i=0;i<2+S.wave*2;i++)S.foes.push({x:IW-1.2-Math.random()*2,y:1+Math.random()*(IH-2),h:0});toast(`入夜，冰在回冻。拆除队第 ${S.wave} 批上冰了`)}
+  // 冰厚 1 Hz 逻辑也足够；原型里每帧算
+  if(S.open){S.front-=dt*4.2}
+  for(let y=0;y<IH;y++)for(let x=0;x<IW;x++){const k=id(x,y);if(sol[k])continue;let r=S.night>.5?.75:-.34;for(const[a,b]of ISL){const d=hyp(x+.5-a,y+.5-b);if(d<4.2)r-=2.3*(1-d/4.2)}const b=S.belt.get(k);if(b)r-=b.it>=0?1.8:.6;if(S.open&&x>S.front+gn(x*.4,y*.4)*3)r-=44;S.th[k]=clamp(S.th[k]+r*dt,0,100);if(b&&S.th[k]<9){S.belt.delete(k);S.sunk++;S.fx.push({x:(x+.5)*CS,y:(y+.5)*CS,t:0,s:1});if(!S.w1){S.w1=1;toast('一段皮带沉了。冰会记账',3000)}}}
+  // 皮带
+  S.mt+=dt;if(S.mt>.95){S.mt=0;for(const q of ISL){const c=[...S.belt.entries()].find(([k,b])=>b.it<0&&hyp(k%IW+.5-q[0],(k/IW|0)+.5-q[1])<2.6);if(c)c[1].it=0}}
+  const mv=[];for(const[k,b]of S.belt)if(b.it>=0){b.it+=dt*2.6;if(b.it>=1)mv.push([k,b])}
+  for(const[k,b]of mv){const x=k%IW,y=k/IW|0,nx=x+DX[b.d],ny=y+DY[b.d];if(x<=2||(nx<=2)){b.it=-1;deliver(0);continue}const nb=nx<IW&&ny>=0&&ny<IH&&S.belt.get(id(nx,ny));if(nb&&nb.it<0){nb.it=0;b.it=-1}else b.it=1}
+  // 空运
+  for(const t of S.tow)if(t.sup&&t.path&&t.path.length>1){t.cd-=dt;if(t.cd<=0){t.cd=.75;S.drones.push({p:t.path.map(q=>[(q.x+.5)*CS,(q.y+.5)*CS]),i:0,u:0,o:Math.random()*16-8})}}
+  for(const d of S.drones){const a=d.p[d.i],b=d.p[d.i+1];d.u+=dt*230/hyp(b[0]-a[0],b[1]-a[1]);if(d.u>=1){d.u=0;d.i++;if(d.i>=d.p.length-1){d.x=1;deliver(1)}}}S.drones=S.drones.filter(d=>!d.x);
+  for(const f of S.foes){const tx=2.5,ty=lerp(f.y,10,.02);const a=Math.atan2(ty-f.y,tx-f.x);f.x+=Math.cos(a)*dt*1.15;f.y+=(ty-f.y)*dt;f.a=a;const x=clamp(f.x|0,0,IW-1),y=clamp(f.y|0,0,IH-1),k=id(x,y);if(!sol[k])S.th[k]-=dt*3;if(S.belt.has(k)&&!f.eat){S.belt.delete(k);f.eat=.6}f.eat=Math.max(0,(f.eat||0)-dt);if(!sol[k]&&S.th[k]<14){f.x=-9;f.dead=1;S.fx.push({x:(x+.5)*CS,y:(y+.5)*CS,t:0,s:1})}else if(f.x<3.4){f.dead=1;S.ore=Math.max(0,S.ore-5);toast('拆除队摸到码头，拆走了 5 矿')}}S.foes=S.foes.filter(f=>!f.dead);
+  if(S.open&&S.floes.length<70&&S.front>0&&Math.random()<dt*14)S.floes.push({x:(S.front+1+Math.random()*3)*CS,y:Math.random()*IH*CS,r:14+Math.random()*30,a:Math.random()*6,v:16+Math.random()*26,s:Math.random()*99|0});for(const f of S.floes){f.x+=f.v*dt;f.y+=f.v*.32*dt;f.a+=dt*.06;f.r-=dt*.25}S.floes=S.floes.filter(f=>f.r>4&&f.x<IW*CS+60);
+  for(const f of S.fx)f.t+=dt;S.fx=S.fx.filter(f=>f.t<1);
+  if(S.open&&S.air>=20&&!S.done){S.done=1;setTimeout(()=>scene=='ice'&&card('开河，产线还在',`<p>冰面带走了 ${S.sunk} 段皮带。天上那条线一件没少，点火核心凑齐了。</p><p>这是 T3 要让玩家亲手得出的结论：<b>不是「空运解锁了」，而是「地面不够用了」。</b></p>`,[['带着核心回大地图',()=>leave(R.port),1],['再看一会儿',()=>{}]]),1800)}
+  $('t-open').classList.toggle('on',S.got>=40&&!S.open);
+  const tot=S.open?S.air:S.got,lim=S.open?20:40;
+  hud([['库存矿',S.ore,null],[S.open?'空运送达':'已送达',`${Math.min(tot,lim)} / ${lim}`,tot/lim],['空运占比',S.got?Math.round(S.airT/S.got*100||0)+'%':'0%',S.got?(S.airT||0)/S.got:0],['昼夜',S.open?'开河':S.night>.5?'夜，回冻中':'昼，融化中',null]],
+   S.done?'航线独自撑住了整座海湾':S.open?`冰没了，靠空运再送 <b>${Math.max(0,20-S.air)}</b> 矿`:S.got>=40?'破冰药已装满。塔网接好了就点<b>开河</b>':S.belt.size<3&&!S.tow.length?'按住矿岛往左岸<b>拖一条传送带</b>':'盯住变青的冰：那是<b>快要塌</b>的地方')}
+ function deliver(a){S.ore++;S.got++;if(a){S.airT=(S.airT||0)+1;if(S.open)S.air++}}
+ const smp=(A,x,y)=>bil(A,IW,IH,x-.5,y-.5);
+ function field(){const d=img.data,nt=S.night,k1=1-nt*.42;for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){const p=y*CW+x,q=p*4,u=x/PX,v=y/PX,n=noi[p],s=solF[p];let r,g,b;
+   if(s>.5){const e=ss(.5,.66,s),k=n*44-22;r=lerp(66,S.open?136:178,e)+k;g=lerp(64,S.open?130:186,e)+k;b=lerp(64,S.open?98:196,e)+k}
+   else{const t=smp(S.th,u,v),e=edge[p],gap=ss(52,4,t),w=clamp((gap*1.12-e)*7+(gap>.98?1:0)),q2=t/100+(cell[p]/255-.5)*.12*gap;
+    r=lerp(74,206,ss(.1,.8,q2))+n*44-22;g=lerp(136,220,ss(.1,.8,q2))+n*40-20;b=lerp(156,230,ss(.1,.8,q2))+n*32-16;if(e<.09&&t<74)r-=26,g-=16,b-=8;
+    const wr=S.open?30:12,wg=S.open?104:44,wb=S.open?132:62;r=lerp(r,wr+n*10,w);g=lerp(g,wg+n*14,w);b=lerp(b,wb+n*14,w)}
+   d[q]=r*k1*.9;d[q+1]=g*(1-nt*.36)*.93;d[q+2]=b*(1-nt*.24);d[q+3]=255}ig.putImageData(img,0,0)}
+ function draw(){if(!S)return;const{s,ox,oy}=org(),c=cx;if((S.fr=(S.fr||0)+1)%3==1)field();c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='#0b1118';c.fillRect(0,0,VWpx,VHpx);c.setTransform(DPR*s,0,0,DPR*s,ox*DPR,oy*DPR);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.save();c.scale(1,-1);c.drawImage(ic,0,0,IW*CS,IH*CS);c.translate(0,-2*IH*CS);c.drawImage(ic,0,0,IW*CS,IH*CS);c.restore();c.drawImage(ic,0,0,IW*CS,IH*CS);
+  for(const f of S.floes){const r=rng(f.s);c.save();c.translate(f.x,f.y);c.rotate(f.a);for(const[o,col]of[[4,'rgba(8,40,56,.5)'],[0,'#dfe9ec']]){const r=rng(f.s);c.fillStyle=col;c.beginPath();for(let i=0;i<7;i++){const a=i/7*TAU,q=f.r*(.7+.4*r());c.lineTo(Math.cos(a)*q+o,Math.sin(a)*q+o)}c.fill()}c.restore()}
+  // 断桥
+  c.lineCap='butt';for(const[a,b,x,y]of[[2,10.2,11.3,10.2],[15.6,3.2,19.4,3.9],[23.2,11.4,27,12]]){c.strokeStyle='rgba(8,14,22,.4)';c.lineWidth=40;c.beginPath();c.moveTo(a*CS+8,b*CS+12);c.lineTo(x*CS+8,y*CS+12);c.stroke();c.strokeStyle=S.open?'#cbbda3':'#8c98a5';c.lineWidth=36;c.beginPath();c.moveTo(a*CS,b*CS);c.lineTo(x*CS,y*CS);c.stroke();c.strokeStyle='rgba(30,36,44,.55)';c.lineWidth=3;c.setLineDash([18,14]);c.beginPath();c.moveTo(a*CS,b*CS);c.lineTo(x*CS,y*CS);c.stroke();c.setLineDash([])}
+  // 码头
+  c.fillStyle='rgba(8,14,22,.4)';c.fillRect(18,8*CS+12,2*CS,4.4*CS);c.fillStyle='#a4532f';c.fillRect(8,8*CS,2*CS,4.4*CS);c.fillStyle='#e6dac0';c.fillRect(16,8*CS+10,2*CS-16,2*CS);c.fillStyle='#ffcf7a';for(let i=0;i<4;i++)c.fillRect(22+i*18,8*CS+18,9,9);txt(c,'码头',CS+6,7.6*CS,22);
+  for(const[x,y]of ISL){const X=x*CS,Y=y*CS;c.fillStyle='rgba(8,14,22,.4)';c.fillRect(X-22,Y-18,54,48);c.fillStyle='#8a4a30';c.fillRect(X-28,Y-24,54,48);c.fillStyle='#d9a45c';c.fillRect(X-22,Y-18,18,14);c.save();c.translate(X+8,Y+4);c.rotate(time*2);c.fillStyle='#3b3632';for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.fillRect(-3,2,6,13)}c.restore();for(let i=0;i<4;i++){const t=(time*.35+i/4)%1;c.fillStyle=`rgba(255,236,210,${.4*(1-t)})`;c.beginPath();c.arc(X-16+t*30,Y-26-t*34,5+t*14,0,TAU);c.fill()}txt(c,'矿机',X,Y+44,20)}
+  // 皮带
+  for(const[k,b]of S.belt){const x=(k%IW)*CS,y=(k/IW|0)*CS,low=!sol[k]&&S.th[k]<28;c.save();c.translate(x+CS/2,y+CS/2);c.rotate(b.d*Math.PI/2);c.fillStyle=low&&Math.sin(time*10)>0?'#c4452c':'#3c4148';c.fillRect(-CS/2,-13,CS+1,26);c.fillStyle='#20252b';c.fillRect(-CS/2,-9,CS+1,18);c.strokeStyle='#d9a45c';c.lineWidth=2.4;const o=(time*50)%24;for(let i=0;i<2;i++){const u=-CS/2+((i*24+o)%48);c.beginPath();c.moveTo(u-4,-5);c.lineTo(u+1,0);c.lineTo(u-4,5);c.stroke()}if(b.it>=0){c.fillStyle='#e08a4c';c.beginPath();c.arc(-CS/2+Math.min(1,b.it)*CS,0,8,0,TAU);c.fill();c.fillStyle='#ffd2a0';c.fillRect(-CS/2+Math.min(1,b.it)*CS-4,-5,5,4)}c.restore()}
+  // 塔与航线
+  c.setLineDash([10,10]);c.lineWidth=2.5;for(const a of S.tow)for(const b of S.tow)if(a!==b&&a.x+a.y*99<b.x+b.y*99&&hyp(a.x-b.x,a.y-b.y)<=10.5){c.strokeStyle=a.path&&b.path?'rgba(20,110,120,.75)':'rgba(70,80,92,.5)';c.beginPath();c.moveTo((a.x+.5)*CS,(a.y+.5)*CS-26);c.lineTo((b.x+.5)*CS,(b.y+.5)*CS-26);c.stroke()}c.setLineDash([]);
+  if(S.tool=='tower'&&S.hv&&!S.open){const[x,y]=S.hv;c.strokeStyle=sol[id(x,y)]?'rgba(255,185,80,.9)':'rgba(200,70,50,.8)';c.lineWidth=2.5;c.beginPath();c.arc((x+.5)*CS,(y+.5)*CS,10.5*CS,0,TAU);c.stroke();c.strokeRect(x*CS,y*CS,CS,CS)}
+  for(const t of S.tow){const X=(t.x+.5)*CS,Y=(t.y+.5)*CS;c.fillStyle='rgba(8,14,22,.4)';c.beginPath();c.ellipse(X+9,Y+9,18,11,0,0,TAU);c.fill();c.fillStyle='#8f8672';c.fillRect(X-13,Y-4,26,14);c.fillStyle='#efe6d2';c.beginPath();c.moveTo(X-7,Y);c.lineTo(X-4,Y-32);c.lineTo(X+4,Y-32);c.lineTo(X+7,Y);c.fill();c.fillStyle=t.path&&(t.sup||t.dem||1)?'#2fb4ba':'#77828d';c.beginPath();c.ellipse(X,Y-34,14,6,0,0,TAU);c.fill();if(t.sup||t.dem)txt(c,t.sup?'供':'需',X,Y+26,18)}
+  for(const d of S.drones){const a=d.p[d.i],b=d.p[d.i+1];if(!b)continue;const x=lerp(a[0],b[0],d.u),y=lerp(a[1],b[1],d.u)+d.o;c.fillStyle='rgba(8,14,22,.35)';c.fillRect(x+8,y+12,16,9);c.fillStyle='#fff6e2';c.fillRect(x-9,y-34,18,7);c.fillStyle='#e08a4c';c.fillRect(x-5,y-27,10,8);c.fillStyle='#2b3138';c.fillRect(x-13,y-36,8,3);c.fillRect(x+5,y-36,8,3)}
+  for(const f of S.foes){const X=f.x*CS,Y=f.y*CS;c.fillStyle='rgba(8,14,22,.4)';c.fillRect(X-13,Y-7,36,28);c.fillStyle='#343a42';c.fillRect(X-18,Y-15,36,8);c.fillRect(X-18,Y+7,36,8);c.fillStyle='#b08a35';c.fillRect(X-15,Y-10,28,20);c.fillStyle='#262b31';for(let i=0;i<3;i++)c.fillRect(X-11+i*9,Y-10,4,20);c.fillStyle='#ff4a2e';c.beginPath();c.arc(X-13,Y,5,0,TAU);c.fill()}
+  for(const f of S.fx){const n=f.s?6:14;c.globalAlpha=1-f.t;c.fillStyle='#eef6f8';for(let i=0;i<n;i++){const a=i*TAU/n,q=(f.s?26:80)*Math.sqrt(f.t);c.fillRect(f.x+Math.cos(a)*q-4,f.y+Math.sin(a)*q-4-20*Math.sin(f.t*3),8,8)}c.strokeStyle='#eef6f8';c.lineWidth=3;c.beginPath();c.arc(f.x,f.y,(f.s?30:110)*f.t,0,TAU);c.stroke();c.globalAlpha=1}
+  if(S.hv&&S.tool=='blast'){c.strokeStyle='#c4452c';c.lineWidth=2.5;c.beginPath();c.arc(S.mx,S.my,2.2*CS,0,TAU);c.stroke()}
+  if(S.hv&&S.tool=='belt'){const k=id(...S.hv);if(!sol[k]){const t=S.th[k];txt(c,`冰厚 ${Math.round(t)}`,(S.hv[0]+.5)*CS,S.hv[1]*CS-8,20)}}
+  if(!S.belt.size&&!S.tow.length&&!paused){const t=(time*.4)%1,x=lerp(28.5,5,ss(0,1,t))*CS,y=lerp(4.6,8.6,t)*CS;c.globalAlpha=Math.sin(t*Math.PI);c.strokeStyle='#22303c';c.lineWidth=7;c.beginPath();c.arc(x,y,17,0,TAU);c.stroke();c.strokeStyle='#ffb950';c.lineWidth=4;c.stroke();c.globalAlpha=1}
+  c.setTransform(DPR,0,0,DPR,0,0);if(!S.open){c.fillStyle='#fff';for(const f of flakes){c.globalAlpha=.1+.3*f.r;c.fillRect(((f.x-time*.05*f.s)%1+1)%1*VWpx,((f.y+time*.05*f.s)%1)*VHpx,1+f.s*1.4,1+f.s*1.4)}c.globalAlpha=1}}
+ const txt=(c,t,x,y,s)=>{c.font=`700 ${s}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.lineJoin='round';c.strokeStyle='rgba(12,18,26,.8)';c.strokeText(t,x,y);c.fillStyle='#fff6e2';c.fillText(t,x,y)};
+ const trace=(ex,ey)=>{if(!S.drag)return;const[x,y]=cellOf(...pos({clientX:ex,clientY:ey}));if(S.drag[0]!=x||S.drag[1]!=y){place(x,y,...S.drag);S.drag=[x,y]}};
+ const pos=e=>{const{s,ox,oy}=org();return[(e.clientX-ox)/s,(e.clientY-oy)/s]};
+ return{start,update,draw,get S(){return S},place,act,set,sol:()=>sol,input:{down(e){const[X,Y]=pos(e),[x,y]=cellOf(X,Y);S.hv=[x,y];S.ex=e.clientX;S.ey=e.clientY;S.dx=e.clientX;if(!view().fit)S.px=clamp(S.px,VWpx-IW*CS*view().s,0);if(S.tool=='belt'){S.drag=[x,y];if(view().fit||near(x+.5,y+.5,ISL,3)||S.belt.has(id(x,y)))place(x,y);else{S.drag=null;S.pan=e.clientX-S.px}}else if(view().fit)act(x,y,X,Y);else S.pan=e.clientX-S.px},
+  move(e){const[X,Y]=pos(e),[x,y]=cellOf(X,Y);S.mx=X;S.my=Y;S.hv=[x,y];if(S.pan!=null){const w=IW*CS*view().s;S.px=clamp(e.clientX-S.pan,VWpx-w,0);return}S.ex=e.clientX;S.ey=e.clientY;trace(S.ex,S.ey)},up(e){if(S.pan!=null&&S.tool!='belt'&&Math.abs(e.clientX-S.dx)<8){const[X,Y]=pos(e);act(...cellOf(X,Y),X,Y)}S.drag=null;S.pan=null},key(k){if(k=='1')set('belt');if(k=='2')set('tower');if(k=='3')set('blast')}}}})();
+/* ───────── 试玩三：破冰列车（唯一不能停下来想的一章） ───────── */
+const TRAIN=(()=>{const LEN=8600,BASE=88,CARS=[['炮塔',0],['锅炉',-128],['工坊',-256],['仓储',-384]];let S,ground,green;
+ function paint(W2){const cvs=mk(1024,1100),g=cvs.getContext('2d'),w=256,h=275,lo=mk(w,h),q=lo.getContext('2d'),I=q.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=vn(x/32,y/32,8)*.6+vn(x/12.8,y/12.8,20)*.25+vn(x/4,y/4,64)*.15,v=112+n*74-34*ss(26,8,Math.abs(y-137)),p=(y*w+x)*4;I.data[p]=W2?v*.74:v*.8;I.data[p+1]=W2?v*.86+12:v*.92;I.data[p+2]=W2?v*.44:v*1.1;I.data[p+3]=255}q.putImageData(I,0,0);g.imageSmoothingQuality='high';g.drawImage(lo,0,0,1024,1100);
+  const r=rng(66);for(let i=0;i<150;i++){const x=44+r()*936,y=r()*1100,s=12+r()*15;if(Math.abs(y-550)<240)continue;g.fillStyle='rgba(14,24,38,.35)';g.beginPath();g.ellipse(x+s*.7,y+s*.6,s,s*.7,.5,0,TAU);g.fill();for(let k=0;k<3;k++){g.fillStyle=(W2?['#2f5a38','#467a45','#6f9f55']:['#24413f','#33564f','#a9bccb'])[k];g.beginPath();const R0=s*(1-k*.32);for(let j=0;j<14;j++){const a=j/14*TAU,m=j%2?R0:R0*.6;g.lineTo(x+Math.cos(a)*m,y+Math.sin(a)*m)}g.fill()}}
+  for(let x=0;x<1024;x+=16){g.fillStyle='#43372f';g.fillRect(x,524,8,52)}for(const y of[532,562]){g.fillStyle='#1f2327';g.fillRect(0,y+2,1024,5);g.fillStyle='#b39a72';g.fillRect(0,y,1024,3.4)}if(W2)for(let i=0;i<420;i++){const x=r()*1020,y=r()*1100;if(Math.abs(y-550)>50){g.fillStyle=['#f1ebdd','#e9d36a','#e3a6b0'][i%3];g.fillRect(x,y,4,4)}}return cvs}
+ function start(){if(!ground){ground=paint(0);green=paint(1)}const r=rng(88),nodes=[],bars=[];for(let x=700;x<LEN-300;x+=230+r()*120){const t=['coal','coal','iron','iron','relic'][r()*5|0],side=r()<.5?-1:1;nodes.push({x,y:side*(120+r()*190),t,s:0})}for(let x=1500;x<LEN-500;x+=1180+r()*260)bars.push({x,hp:3+(x>4500?1:0)+(x>6800?1:0)});
+  S={d:0,v:1,th:1,fuel:62,ammo:16,arm:100,storm:-900,nodes,bars,foes:[],dr:[],fx:[],spawn:7,rel:0,hold:0,end:0,t:0,slow:0};
+  card('T4：破冰列车',`<p>清结工单已经排到最后一件：中央热井。风暴在后面推，拆解车在两边咬。列车可以慢，但不能停。</p><ul><li><b>点路边资源</b>：信标标记，三架无人机飞去抢。越远越慢，车开走就追不上。</li><li><b>点路障和拆解车</b>：前炮开火，每发耗 1 弹。2 倍速可以直接撞，掉 22 装甲。</li><li>油门 0.3 抢捞，1 巡航，2 过载。煤见底就只能靠惯性。</li></ul>`,[['发车',()=>{},1],['返回大地图',()=>leave()]]);
+  tools([['1','0.3 倍','抢捞，键 1',()=>thr(.3)],['2','1 倍','巡航，键 2',()=>thr(1)],['3','2 倍','过载，键 3',()=>thr(2)]]);thr(1)}
+ function thr(v){S.th=v;for(const[k,x]of[['1',.3],['2',1],['3',2]])$('t-'+k).classList.toggle('on',x==v)}
+ function view(){const s=Math.max(clamp(Math.min(VWpx/1500,VHpx/800),.5,1.4),VHpx/1080);return{s,ox:VWpx*(VWpx<700?.62:.44)-S.d*s,oy:VHpx*.5+10}}
+ function update(dt){S.t+=dt;const th=S.fuel>0?S.th:.3;S.v=lerp(S.v,S.block?0:th,dt*1.8);if(!S.end){S.fuel=Math.max(0,S.fuel-dt*(S.th==2?3.2:S.th==1?1.05:.25));S.d+=S.v*BASE*dt;S.storm+=BASE*(.86+S.d/LEN*.16)*dt}
+  const free=3-S.dr.length;S.block=0;
+  for(const b of S.bars)if(b.hp>0&&S.d>b.x-46){if(S.v>1.45){b.hp=0;S.arm-=22;boom(b.x,0,1);toast('撞过去了，装甲 −22')}else{S.block=1;S.d=Math.min(S.d,b.x-45);if(!S.w1){S.w1=1;toast('路障挡道：点它开炮')}}}
+  for(const d of S.dr){const n=d.n;const home=[S.d-256,0],tg=d.b?home:[n.x,n.y],a=Math.atan2(tg[1]-d.y,tg[0]-d.x),q=hyp(tg[1]-d.y,tg[0]-d.x),sp=250*dt;if(q<sp+4){if(d.b){d.x0=1;if(n.t=='coal')S.fuel=Math.min(100,S.fuel+15);else if(n.t=='iron')S.ammo=Math.min(40,S.ammo+5);else{S.rel++;S.arm=Math.min(100,S.arm+18)}S.fx.push({k:'t',x:S.d-256,y:-50,t:0,s:{coal:'煤 +15',iron:'弹 +5',relic:'装甲 +18'}[n.t]})}else{d.b=1;n.s=2}}else{d.x+=Math.cos(a)*sp;d.y+=Math.sin(a)*sp}d.a=a}S.dr=S.dr.filter(d=>!d.x0);
+  S.spawn-=dt;if(S.spawn<=0){S.spawn=S.end?1.25:Math.max(1.7,5.4-S.d/LEN*4);const sd=Math.random()<.5?-1:1;S.foes.push(S.end?{x:S.d+(Math.random()-.5)*900-150,y:sd*460,hp:1,sd}:{x:S.d-760,y:sd*(150+Math.random()*120),hp:2,sd})}
+  for(const f of S.foes){f.h=(f.h||0)-dt;const car=S.d-(f.c??=Math.random()*3|0)*128-30,ty=f.sd*52,dx=car-f.x,dy=ty-f.y,d=hyp(dx,dy);if(d>12){const sp=(S.end?92:Math.max(150,S.v*BASE+62))*dt;f.x+=dx/d*sp;f.y+=dy/d*sp;f.on=0}else{f.on=1;f.x=car;S.arm-=dt*2.6}}S.foes=S.foes.filter(f=>f.hp>0);
+  for(const e of S.fx)e.t+=dt;S.fx=S.fx.filter(e=>e.t<(e.k=='t'?1.3:e.k=='s'?.1:.7));
+  const gap=S.d-430-S.storm;if(!S.end&&gap<0)S.arm-=dt*9;
+  if(S.arm<=0){S.arm=70;S.storm=S.d-1300;S.foes=[];S.fuel=Math.max(S.fuel,35);S.ammo=Math.max(S.ammo,10);toast('车头报废。备用机车顶上，风暴暂时落后',3400)}
+  if(S.d>=LEN&&!S.end){S.end=1;S.hold=20;S.d=LEN;S.foes=[];S.ammo=Math.max(S.ammo,30);S.spawn=1;toast('到站。核心就位，守住 20 秒（正式版 60 秒）',3600)}
+  if(S.end==1){S.hold-=dt;if(S.hold<=0){S.end=2;S.foes.forEach(f=>boom(f.x,f.y));S.foes=[];toast('全网回压正常。春天到了',4200);setTimeout(()=>scene=='train'&&card('换季申请，批准',`<p>地表电梯开始上升。带到终点的遗物：${S.rel} 件，它们会出现在总部的陈列架上。</p><p>冬管局的最后一份回执要你签字。</p>`,[['回大地图看春天',()=>{R.pass.viaTrain=1;leave(R.pass.on?null:R.pass);if(!R.core.on)light(R.core)},1]]),2600)}}
+  if(S.end==2){S.spring=(S.spring||0)+dt;S.spawn=9}
+  hud([['煤',Math.round(S.fuel),S.fuel/100,S.fuel<20],['装甲',Math.max(0,Math.round(S.arm)),S.arm/100,S.arm<35],['炮弹',S.ammo,S.ammo/40,S.ammo<5],['距风暴',S.end?'已挡在井外':Math.max(0,Math.round(gap))+' 米',S.end?1:gap/900,gap<200],['空闲无人机',free+' / 3',free/3]],
+   S.end==2?'春季模式上线':S.end?`守住点火核心 <b>${Math.ceil(S.hold)} 秒</b>`:`距中央热井 <b>${((LEN-S.d)/LEN*26).toFixed(1)} 公里</b>`+(S.block?'，路障挡道，点它开炮':S.fuel<=0?'，没煤了，抢一堆煤':''))}
+ const boom=(x,y,b)=>S.fx.push({k:'b',x,y,t:0,b});
+ function click(X,Y){if(S.end==2)return;let f=null,b=44;for(const e of S.foes){const d=hyp(e.x-X,e.y-Y);if(d<b){b=d;f=e}}const bar=S.bars.find(q=>q.hp>0&&Math.abs(q.x-X)<46&&Math.abs(Y)<75);
+  if(f||bar){if(S.ammo<=0)return toast('没炮弹了，抢铁矿');const t=f||bar,y=f?f.y:0;if(!f&&bar.x-S.d>760)return toast('太远，等近一点');S.ammo--;t.hp--;t.h=.12;S.fx.push({k:'s',x:S.d,y:0,X:t.x,Y:y,t:0});if(t.hp<=0)boom(t.x,y,!f);return}
+  const n=S.nodes.find(n=>!n.s&&hyp(n.x-X,n.y-Y)<48);if(n){if(S.dr.length>=3)return toast('三架都在外面');n.s=1;S.dr.push({x:S.d-256,y:0,n})}}
+ function car(c,x,i){c.save();c.translate(x,0);c.fillStyle='rgba(8,14,22,.45)';c.fillRect(-56,-22,118,60);c.fillStyle='#2a2d31';c.fillRect(-68,-5,20,10);const col=['#8f3f27','#4a4f56','#a65a34','#6d5a43'][i];c.fillStyle=col;c.beginPath();c.roundRect(-58,-32,116,64,i?6:14);c.fill();c.fillStyle='rgba(255,236,204,.16)';c.fillRect(-52,-28,104,14);c.fillStyle='rgba(0,0,0,.25)';for(let k=0;k<6;k++)c.fillRect(-52+k*20,-32,2,64);
+  if(i==0){c.fillStyle='#c9b797';c.beginPath();c.moveTo(56,-34);c.lineTo(82,0);c.lineTo(56,34);c.fill();c.save();c.rotate(S.ga||0);c.fillStyle='#2b2f34';c.fillRect(0,-5,46,10);c.fillStyle='#4a525b';c.beginPath();c.arc(0,0,19,0,TAU);c.fill();c.restore()}
+  if(i==1){c.fillStyle='#23272c';c.beginPath();c.arc(18,0,17,0,TAU);c.fill();c.fillStyle='#ff9d3c';c.beginPath();c.arc(18,0,9+Math.sin(time*12),0,TAU);c.fill()}
+  if(i==2){c.fillStyle='#1f2429';c.fillRect(-44,-10,88,18);for(let k=0;k<5;k++){c.fillStyle='#e0a052';c.fillRect(-42+((k*18+time*26)%84),-6,9,9)}c.fillStyle='#e6dac0';c.fillRect(-40,14,26,12);c.fillRect(10,14,26,12)}
+  if(i==3){for(let k=0;k<6;k++){c.fillStyle=['#c98b46','#8a9aa8','#b9683f'][k%3];c.fillRect(-46+(k%3)*32,-20+(k/3|0)*24,26,18)}}c.restore()}
+ function draw(){if(!S)return;const v=view(),c=cx,s=v.s;c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='#5d6b7a';c.fillRect(0,0,VWpx,VHpx);c.setTransform(DPR*s,0,0,DPR*s,v.ox*DPR,v.oy*DPR);const x0=-v.ox/s,x1=x0+VWpx/s;for(let x=Math.floor(x0/1024)*1024;x<x1;x+=1024)c.drawImage(ground,x,-550);
+  for(let x=Math.floor(x0/420)*420;x<x1;x+=420){const h=GV[(x/420)&255];if(h>.62){c.fillStyle='rgba(10,18,28,.4)';c.fillRect(x+12,-478+h*60,150,96);c.fillStyle='#4b4b52';c.fillRect(x,-490+h*60,150,96);c.fillStyle='#93a3b6';c.fillRect(x+5,-485+h*60,140,62);c.fillStyle='#151d27';for(let i=0;i<5;i++)c.fillRect(x+12+i*27,-418+h*60,15,16)}c.strokeStyle='#3b3f46';c.lineWidth=5;c.beginPath();c.moveTo(x,-74);c.lineTo(x,-40);c.stroke()}
+  if(x1>LEN-500){const X=LEN+250,sp=S.spring||0;if(sp){c.save();c.beginPath();for(let i=0;i<=60;i++){const a=i/60*TAU,q=sp*430*(1+.14*gn(Math.cos(a)*2+3,Math.sin(a)*2));c.lineTo(X+Math.cos(a)*q,Math.sin(a)*q)}c.lineWidth=36;c.strokeStyle='rgba(78,60,44,.7)';c.stroke();c.clip();for(let x=Math.floor(x0/1024)*1024;x<x1;x+=1024)c.drawImage(green,x,-550);c.restore()}
+   for(let i=4;i>0;i--){c.fillStyle=['','#0f3a40','#4d5358','#6f757a','#8b8577'][i];c.beginPath();c.arc(X,0,52+i*34,0,TAU);c.fill()}const p=.6+.4*Math.sin(time*3),g=c.createRadialGradient(X,0,0,X,0,250);const warm=S.end==2;g.addColorStop(0,warm?'rgba(255,240,200,.98)':'rgba(150,245,245,.95)');g.addColorStop(.3,warm?`rgba(255,180,80,${.6*p})`:`rgba(70,200,205,${.6*p})`);g.addColorStop(1,'rgba(70,200,205,0)');c.fillStyle=g;c.fillRect(X-250,-250,500,500);if(S.end==1){c.strokeStyle='#ffb950';c.lineWidth=10;c.beginPath();c.arc(X,0,120,-Math.PI/2,-Math.PI/2+(1-S.hold/20)*TAU);c.stroke()}}
+  for(const n of S.nodes){if(n.s==2||n.x<x0-60||n.x>x1+60)continue;c.fillStyle='rgba(10,18,28,.4)';c.beginPath();c.ellipse(n.x+6,n.y+8,30,20,0,0,TAU);c.fill();const C={coal:['#22262b','#3b4148'],iron:['#a3603a','#d08a58'],relic:['#56707a','#bfe3e6']}[n.t];for(let i=0;i<5;i++){c.fillStyle=C[i%2];c.beginPath();const a=i*1.3;c.arc(n.x+Math.cos(a)*13,n.y+Math.sin(a)*9,11,0,TAU);c.fill()}lab(c,{coal:'煤',iron:'铁',relic:'遗物'}[n.t],n.x,n.y+34);const can=n.x>S.d-520;c.strokeStyle=n.s?'#56d2d6':can?'#ffb950':'rgba(160,175,190,.6)';c.lineWidth=3;c.beginPath();c.arc(n.x,n.y,31,0,TAU);c.stroke()}
+  for(const b of S.bars)if(b.hp>0){for(let i=0;i<4;i++){c.fillStyle='rgba(10,18,28,.4)';c.fillRect(b.x-14,-58+i*30+6,40,22);c.fillStyle=b.h>0?'#fff':i%2?'#b08a35':'#3a4048';c.fillRect(b.x-20,-60+i*30,40,24)}b.h=(b.h||0)-.016;lab(c,'路障 '+b.hp,b.x,80)}
+  for(let i=3;i>=0;i--)car(c,S.d+CARS[i][1],i);
+  for(let i=0;i<9;i++){const t=(time*.7+i/9)%1;c.fillStyle=`rgba(226,226,224,${.4*(1-t)})`;c.beginPath();c.arc(S.d-110-t*170*(S.v+.4),-6-t*44+Math.sin(i*3)*8,9+t*30,0,TAU);c.fill()}
+  for(const f of S.foes){c.save();c.translate(f.x,f.y);c.fillStyle='rgba(8,14,22,.4)';c.fillRect(-20,-8,50,34);c.fillStyle='#343a42';c.fillRect(-26,-19,52,9);c.fillRect(-26,10,52,9);c.fillStyle=f.h>0?'#fff':'#b08a35';c.fillRect(-22,-13,42,26);c.fillStyle='#262b31';for(let i=0;i<3;i++)c.fillRect(-16+i*13,-13,6,26);c.fillStyle='#ff4a2e';c.beginPath();c.arc(14,0,5,0,TAU);c.fill();if(f.on){c.strokeStyle='#ffb04a';c.lineWidth=3;c.beginPath();c.moveTo(0,-f.sd*14);c.lineTo(Math.random()*16-8,-f.sd*30);c.stroke()}c.restore()}
+  for(const d of S.dr){c.fillStyle='rgba(8,14,22,.35)';c.fillRect(d.x+2,d.y+22,20,10);c.fillStyle='#fff6e2';c.fillRect(d.x-11,d.y-5,22,8);c.fillStyle='#2b3138';c.fillRect(d.x-16,d.y-8,9,3);c.fillRect(d.x+7,d.y-8,9,3);if(d.b){c.fillStyle='#c98b46';c.fillRect(d.x-6,d.y+3,12,9)}}
+  for(const e of S.fx){if(e.k=='s'){S.ga=Math.atan2(e.Y,e.X-S.d);c.strokeStyle='#ffe9b0';c.lineWidth=5;c.beginPath();c.moveTo(e.x+Math.cos(S.ga)*46,Math.sin(S.ga)*46);c.lineTo(e.X,e.Y);c.stroke()}else if(e.k=='b'){c.globalAlpha=1-e.t/.7;for(let i=0;i<14;i++){const a=i*.45,q=e.t*(e.b?190:110);c.fillStyle=i%2?'#ffb04a':'#5b4a3a';c.fillRect(e.x+Math.cos(a)*q-6,e.y+Math.sin(a)*q-6,12,12)}c.globalAlpha=1}else{c.globalAlpha=1-e.t/1.3;lab(c,e.s,e.x,e.y-e.t*36);c.globalAlpha=1}}
+  // 风暴墙
+  if(!S.end||S.end==1){const X=S.end?S.d-900:S.storm,g=c.createLinearGradient(X-120,0,X+260,0);g.addColorStop(0,'rgba(16,24,36,.97)');g.addColorStop(.5,'rgba(120,142,166,.6)');g.addColorStop(1,'rgba(170,190,208,0)');if(X+260>x0){c.fillStyle=g;c.fillRect(x0-10,-900,X+260-x0+10,1800);c.fillStyle='#e8f0f6';for(let i=0;i<120;i++){const y=((i*97+time*420*(1+i%3*.4))%1500)-750,x=X+200-((i*53+time*300)%520);if(x>x0){c.globalAlpha=.6;c.fillRect(x,y,7,3)}}c.globalAlpha=1}}
+  c.setTransform(DPR,0,0,DPR,0,0);const dk=S.end==2?Math.max(0,.3-(S.spring||0)*.2):.3;c.fillStyle=`rgba(14,22,38,${dk})`;c.fillRect(0,0,VWpx,VHpx);
+  const hx=S.d*s+v.ox,hg0=c.createRadialGradient(hx+60*s,v.oy,10,hx+60*s,v.oy,520*s);hg0.addColorStop(0,'rgba(255,205,130,.42)');hg0.addColorStop(1,'rgba(255,190,110,0)');c.globalCompositeOperation='lighter';c.fillStyle=S.end==2?'transparent':hg0;c.beginPath();c.moveTo(hx+60*s,v.oy);c.arc(hx+60*s,v.oy,520*s,-.34,.34);c.fill();c.globalCompositeOperation='source-over';
+  if(S.end!=2){c.fillStyle='#fff';for(const f of flakes){c.globalAlpha=.15+.4*f.r;c.fillRect(((f.x-time*(.05+.12*S.v)*f.s)%1+1)%1*VWpx,((f.y+time*.06*f.s)%1)*VHpx,2+f.s*2+S.v*3,1+f.s)}c.globalAlpha=1}}
+ const lab=(c,t,x,y)=>{c.font=`700 18px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.lineJoin='round';c.strokeStyle='rgba(12,18,26,.8)';c.strokeText(t,x,y);c.fillStyle='#fff6e2';c.fillText(t,x,y)};
+ return{start,update,draw,click,get S(){return S},input:{down(e){const v=view();click((e.clientX-v.ox)/v.s,(e.clientY-v.oy)/v.s)},move(){},up(){},key(k){if(k=='1')thr(.3);if(k=='2')thr(1);if(k=='3')thr(2)}}}})();
+/* ───────── 场景切换与主循环 ───────── */
+const SC={world:{update:worldUpdate,draw:worldDraw,input:worldInput},dive:DIVE,ice:ICE,train:TRAIN};
+
+let metsHtml='';
+function hud(m,obj){const h=m.map(([k,v,x,w])=>`<div class="${w?'w':''}"><span>${k}</span><span>${v}</span>${x==null?'':`<i><b style="width:${clamp(x)*100}%"></b></i>`}</div>`).join('');if(h!=metsHtml)$('mets').innerHTML=metsHtml=h;if($('obj').dataset.t!=obj){$('obj').dataset.t=obj;$('obj').innerHTML=obj}}
+let toastT;function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),ms)}
+function tools(a){$('tools').replaceChildren(...a.map(([id,t,s,f])=>{const b=document.createElement('button');b.id='t-'+id;b.innerHTML=t+(s?`<small>${s}</small>`:'');b.onclick=()=>{f(b);cv.focus()};return b}))}
+let paused=false;
+function card(h,body,btns){paused=true;const e=$('card');e.innerHTML=`<div role="dialog" aria-modal="true"><h2>${h}</h2>${body}<div class="btns"></div></div>`;for(const[t,f,go]of btns){const b=document.createElement('button');b.textContent=t;if(go)b.className='go';b.onclick=()=>{e.hidden=true;paused=false;f();cv.focus()};e.querySelector('.btns').append(b)}e.hidden=false;e.querySelector('.btns button').focus()}
+function enter(n){tour=false;$('tour').textContent='自动导览';scene=n;$('world').hidden=true;$('hud').hidden=false;$('slip').classList.remove('on');cv.style.cursor='crosshair';for(const k in keys)keys[k]=0;SC[n].start()}
+function leave(g){scene='world';pts.clear();$('world').hidden=false;$('hud').hidden=true;$('toast').classList.remove('on');cv.style.cursor='grab';panel(null);if(g&&!g.on)light(g)}
+$('quit').onclick=()=>leave();
+cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch{}SC[scene].input.down(e)});
+cv.addEventListener('pointermove',e=>SC[scene].input.move(e));
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>SC[scene].input.up(e));
+cv.addEventListener('wheel',e=>{e.preventDefault();SC[scene].input.wheel?.(e)},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.target.tagName=='SELECT'||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(k=='escape'){if(paused)return;if(scene!='world')leave();else panel(null);return}if(scene!='world'&&!paused&&(k==' '||k.startsWith('arrow')))e.preventDefault();if(!keys[k]&&!paused)SC[scene].input.key?.(k);keys[k]=1});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+let last=0;
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused){time+=dt;SC[scene].update(dt)}SC[scene].draw();requestAnimationFrame(frame)}
+genWorld((p,t)=>{$('lb').style.width=p*100+'%';if(t)$('lt').textContent=t}).then(()=>{
+ IMG=cctx.createImageData(W,H);MIMG=mctx.createImageData(MW,MH);
+ const boot=d=>{setOn(R.hq,false,true);if(d&&d.on){for(const i of d.on)if(R[i])setOn(R[i],true,true);gaps=d.on.length?[1,1,1]:gaps;orders=d.orders||orders}
+  for(const g of REG)g.v=g.on?1:met(g)?.62:0;maskUpdate([0,0,GW-1,GH-1]);compose(0,0,W,H);maskCanvas();measure();cam.tz=cam.z=minZ();if(!d?.on?.length)intro=2.6;clampCam();cam.x=cam.tx;cam.y=cam.ty;
+  requestAnimationFrame(frame);$('load').style.opacity=0;setTimeout(()=>$('load').remove(),900);
+  if(!d?.on?.length)setTimeout(()=>{const s=$('slip');s.innerHTML='<h3>早班交接单<span>第 4,016 天</span></h3><p>外面还是冬天。维修站的灯没灭，但铁线断了三处。点亮地图上闪火花的位置，把它们接上。</p><em>今日当班：你</em>';s.classList.add('on');slipT=setTimeout(()=>s.classList.remove('on'),14000)},900);window.__ready=1};
+ const h=window.claude?.hot;try{h?.snapshot?.(()=>({on:REG.filter(g=>g.on).map(g=>g.id),orders}))}catch{}
+ if(h?.ready)h.ready(boot);else boot(h?.data)});
+window.__dbg={worldUpdate,T,rid,hg,seaD,get tour(){return tour},get front(){return front},get pct(){return warmPct},GAP,s2w,R,jump,enter,light,cam,fly,get scene(){return scene},DIVE,ICE,TRAIN,keys};
+}
+</script>
+</body>
+</html>

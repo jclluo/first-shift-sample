@@ -3,24 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>春班 · FIRST SHIFT</title>
+<title>春班 · FIRST SHIFT · v0.4.1</title>
 <style>/*__CSS__*/</style>
 </head>
-<body>
+<body class="intro">
+<div id="boot"><div class="mark">FIRST<br>SHIFT</div><div class="cn">春班</div><div class="load"><b>正在接通山谷维修站</b><div class="wire"><i></i></div><span></span></div></div>
 <canvas id="game"></canvas>
-<div id="res"></div>
+<div id="frost"></div><div id="edge"></div>
 <div id="left"><div id="obj" class="box"></div><div id="neck" class="box"></div></div>
+<div id="top"><div id="res" class="box"></div><div id="strip" class="box" hidden></div><div id="evac" hidden></div><div id="toast"></div></div>
 <div id="right">
-  <div class="box"><canvas id="mini" width="240" height="144"></canvas><div id="wave"></div></div>
+  <div id="corner"><button data-act="techPanel" id="b-tech">科技 T</button><button data-act="help">图鉴 H</button><button data-act="mute" id="b-mute"></button><button data-act="menu">菜单</button></div>
+  <div id="map" class="box"><canvas id="mini" width="240" height="144"></canvas></div>
+  <div id="eco" class="box"></div>
   <div id="insp" class="box" hidden></div>
 </div>
-<div id="top"><div id="strip" class="box" hidden></div><div id="toast"></div></div>
 <div id="hint" hidden></div>
-<div id="bottom"><div id="status" class="box"></div><div id="build" class="box"></div></div>
-<div id="corner"><button data-act="help">图鉴 H</button><button data-act="techPanel">科技 T</button><button data-act="menu">菜单</button><button data-act="debug">Debug ~</button></div>
+<div id="tip" class="box" hidden></div>
+<div id="bl"><div id="pop" class="box" hidden></div><div id="rig" class="box"></div><div id="bag" class="box"></div></div>
+<div id="bar"><div id="crew" hidden></div><div id="tabs"></div><div id="build" class="box"></div></div>
+<div id="br"><div id="air" class="box"></div></div>
+<div id="place"></div>
 <div id="card" class="box" hidden></div>
 <div id="dbg" hidden></div>
-<div id="cover"></div>
+<canvas id="opening" hidden></canvas>
 <div id="modal" hidden><div id="sheet"></div></div>
 <script>/*__JS__*/</script>
 </body>

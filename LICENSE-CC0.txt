@@ -1,0 +1,14 @@
+Source Recording License & Provenance
+=====================================
+
+Title: Footsteps in Deep Snow
+Author: Kinoton
+Source URL: https://freesound.org/people/Kinoton/sounds/419708/
+License: Creative Commons 0 1.0 Universal (CC0 1.0 - Public Domain Dedication)
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+Derived Assets in `game/assets/sounds/`:
+- stepSnow_1.ogg .. stepSnow_5.ogg (5 mono 44.1 kHz slices, onset timestamps: 148.28s, 143.14s, 135.52s, 67.31s, 68.02s)
+- snowBrush_1.ogg .. snowBrush_5.ogg (5 mono 44.1 kHz soft snow-scatter lift slices, high-passed > 550 Hz)
+
+All other sounds (including stepHard B and wind ambience) are inherited unchanged from `first-shift-footsteps-v030/deep-snow-r2`.

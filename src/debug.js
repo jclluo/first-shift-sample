@@ -22,7 +22,7 @@ export class Debug {
     this.el.innerHTML = `<div class="row" style="justify-content:space-between"><b>Debug 菜单</b>${btn('debug', '关闭 ~')}</div>
     <pre id="d_perf"></pre>
     <details open><summary>演出预览 · 临时副本</summary>
-      <div class="row">${btn('d_preview','通关动画','film')}${btn('d_preview','片尾交接单','report')}${btn('d_preview','失败画面','loss')}${btn('d_preview','乘车进场','ride')}</div>
+      <div class="row">${btn('d_preview','片尾预告片','film')}${btn('d_preview','片尾交接单','report')}${btn('d_preview','失败画面','loss')}${btn('d_preview','乘车进场','ride')}</div>
       <div class="row">解放 ${[1,2,3].map(z=>btn('d_preview',ZONES[z].n,z)).join('')}</div>
       <div class="dim">演出按 Esc 返回原局</div>
     </details>

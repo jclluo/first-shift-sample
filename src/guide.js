@@ -112,9 +112,14 @@ export function describe(s, x, y) {
   const b = s.at(tx, ty);
   if (b && (lit || s.zones[z].claimed)) return { ic: b.type, t: BUILD[b.type].n, d: BUILD[b.type].desc, st: statusOf(s, b), a: ['assembler', 'unloader', 'sorter'].includes(b.type) ? '左键设置' : isBelt(b) ? '左键查看、取放货物' : BUILD[b.type].hidden ? '' : '左键查看' };
   for (let k = 1; k < 4; k++) {
-    const Z = s.Z[k]; if (s.zones[k].claimed) continue;
+    const Z = s.Z[k], nest=s.zones[k].nest;
+    if (s.zones[k].claimed) {
+      if (nest && !nest.delay && nest.state!=='razed' && Math.hypot(Z.nests[0][0]-x,Z.nests[0][1]-y)<1.9)
+        return {ic:'nest',t:COPY.landmarks.nest,d:'耐久 '+Math.ceil(nest.hp)+' / 300 · 失守后将重建',a:'左键射击'};
+      continue;
+    }
     if (Math.hypot(Z.pad[0] + 1 - x, Z.pad[1] + 1 - y) < 1.7) return { ic: 'pad', t: `${Z.n} · ${COPY.landmarks.pad}`, d: `在这里部署${ITEMS[Z.kit].n}并守住 ${Z.dur} 秒，即可接管整片区域`, a: p.bag[Z.kit] ? '走近后按住 E' : `需要背包里有${ITEMS[Z.kit].n}` };
-    if (lit) for (const n of Z.nests) if (Math.hypot(n[0] - x, n[1] - y) < 1.9) return { ic: 'nest', t: COPY.landmarks.nest, d: '冬管局留下的旧闸口，接管该区域后停用' };
+    if (lit) for (const n of Z.nests) if (Math.hypot(n[0] - x, n[1] - y) < 1.9) return { ic: 'nest', t: COPY.landmarks.nest, d: '厚雪保护着旧闸口，接管后积雪消融' };
   }
   if (lit) for (const n of s.N) if (tx >= n.x && tx < n.x + 2 && ty >= n.y && ty < n.y + 2) return { ic: 'item_' + n.item, t: `${COPY.landmarks.node} · ${ITEMS[n.item].n}`, d: `装上${BUILD.salvager.n}，就会持续产出它`, a: s.zones[n.zone].claimed ? `按 9 放置${BUILD.salvager.n}` : '先接管这片区域' };
   const o = s.ore[ty * 120 + tx];

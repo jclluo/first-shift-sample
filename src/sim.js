@@ -32,6 +32,8 @@ export function zoneAt(x, y) {
   return y < 36 ? 1 : 2;
 }
 
+const newNest = (claimed, delay = 0) => ({ state: claimed ? 'thawed' : 'sealed', hp: 300, left: claimed ? 120 : 0, delay });
+
 const newRig = (x, y) => ({
   x, y, hp: 100, dead: 0, ang: 0, air: TUNE_DEF.filterTank[0], alert: 0, alertStage: 0, packCd: 0,
   mag: ARMS.pistol, reload: 0, cd: 0, dash: 0, dashCd: 0, dvx: 0, dvy: 0, vx: 0, vy: 0, use: 0, useKey: null,
@@ -45,7 +47,7 @@ export class Sim {
   // squad: size of the shift, 1 to 4. It sets the difficulty; the number of rigs on the map is players.length.
   constructor(seed = 1337, layout = '', squad = 1) {
     this.layout = layout;
-    this.rules = 34; // version of the defaults in tune, see RETUNED
+    this.rules = 44; // version of the defaults in tune, see RETUNED
     this.squad = this.squadNext = squad;
     this.Y = layout === 'yard' ? YARD : null;
     this.Z = this.Y ? ZONES.map((z, i) => ({ ...z, ...this.Y.zones[i] })) : ZONES;
@@ -86,6 +88,8 @@ export class Sim {
     this.learn = {};     // tutorial flags: bag opened, first plates picked up
     this.grace = false; // fresh start: hold the wave timer until the defence objective is done
     this.zones = this.Z.map(z => ({ claimed: !!z.claimed, stab: z.claimed ? 100 : 0, deploy: null, tide: 150 }));
+    for (const z of [1,2]) this.zones[z].nest = newNest(false);
+    this.lastUnload = {};
     this.wave = { n: 0, next: 240, plan: null, queue: [], qcd: 0 };
     this.stats = { auto: {}, manual: {}, kills: 0, built: 0, lostBuildings: 0, crates: 0 };
     this.ringIn = Array.from({ length: 60 }, () => ({}));
@@ -100,6 +104,17 @@ export class Sim {
     this.genMap();
     for (let z = 1; z <= 3; z++) this.populate(z, true);
     if (!this.Y) this.parkTrams();
+    // Keep the seed's loot and guard counts. Move initial ambushes out of doorways
+    // without consuming random numbers or changing the terrain of old saves.
+    for (const e of this.enemies) {
+      const z = this.zoneOf(e.x,e.y);
+      if (this.awayFromGate(e.x,e.y,8)) continue;
+      relocate: for (let r=1;r<=14;r++) for (const d of [0,2,1,3]) {
+        const x=e.x+DX[d]*r, y=e.y+DY[d]*r;
+        if (this.zoneOf(x,y)!==z || !this.awayFromGate(x,y,8) || this.foeHit(x,y) || !this.reach[idx(Math.floor(x),Math.floor(y))]) continue;
+        Object.assign(e,{x,y,hx:x,hy:y,lastX:x,lastY:y}); break relocate;
+      }
+    }
     this.prebuild();
     this.planWave();
   }
@@ -222,11 +237,25 @@ export class Sim {
     }
     return seen;
   }
-  freeSpot(z, minD, list) {
+  awayFromGate(x,y,r) {
+    return GATES.every(([a,b,w,h]) => Math.hypot(x-a-w/2,y-b-h/2)>=r);
+  }
+  safeSpawn(x, y, kind) {
+    const refill = kind === 'refill';
+    if (this.players.some(p => Math.hypot(p.x-x,p.y-y) < (kind === 'wave' ? 5 : 14))) return false;
+    if (!this.awayFromGate(x,y,refill ? 14 : 8)) return false;
+    const sector = this.zones[this.zoneOf(x,y)];
+    if (sector.deploy && !sector.deploy.awake) return false;
+    if (kind === 'wave') return true; // visible, permanent hatch, preceded by its shutter
+    if (refill && this.zones[this.zoneOf(x,y)].claimed) return true;
+    return !this.canSee(x,y,.5);
+  }
+  freeSpot(z, minD, list, refill = false) {
     const [zx, zy, zw, zh] = this.Z[z].rect[0];
     for (let i = 0; i < 60; i++) {
       const x = zx + 2 + Math.floor(this.rand() * (zw - 4)), y = zy + 2 + Math.floor(this.rand() * (zh - 4)), k = idx(x, y);
       if (this.rock[k] || this.ore[k] || !this.reach[k] || this.grid[k]) continue;
+      if (refill && !this.safeSpawn(x+.5,y+.5,'refill')) continue;
       if (this.poi.some(p => Math.hypot(p[0] - x, p[1] - y) < 4)) continue;
       if (list && list.some(c => Math.hypot(c.x - x, c.y - y) < minD)) continue;
       return { x: x + 0.5, y: y + 0.5 };
@@ -236,15 +265,16 @@ export class Sim {
   populate(z, first) {
     const Z = this.Z[z];
     let need = Z.crates - this.crates.filter(c => c.z === z).length;
-    if (!first) need = Math.ceil(need * 0.6);
+    const warm = this.zones[z].claimed;
+    if (!first) need = warm ? Math.min(1, need) : Math.ceil(need * 0.6);
     for (let i = 0; i < need; i++) {
-      const s = this.freeSpot(z, 4.5, this.crates); if (!s) continue;
-      const safe = this.rand() < 0.24;
+      const s = this.freeSpot(z, 4.5, this.crates, !first); if (!s) continue;
+      const safe = !warm && this.rand() < 0.24;
       this.crates.push({ id: this.nextId++, x: s.x, y: s.y, z, safe });
-      if (this.rand() < (safe ? 0.95 : 0.5)) {
+      if (!warm && this.rand() < (safe ? 0.95 : 0.5)) {
         const n = this.crowd(this.ri(1, 2) + (safe ? 1 : 0) + (z === 3 ? 1 : 0));
         const keep = this.thin(n); // the ones left out still draw their numbers, so a seed keeps its layout
-        for (let k = 0; k < n; k++) this.spawnEnemy(this.rand() < (z === 1 ? 0.2 : 0.45) ? 'spitter' : 'runner', s.x + this.rand() * 3 - 1.5, s.y + this.rand() * 3 - 1.5, 'sleep', k >= keep);
+        for (let k = 0; k < n; k++) this.spawnEnemy(this.rand() < (z === 1 ? 0.2 : 0.45) ? 'spitter' : 'runner', s.x + this.rand() * 3 - 1.5, s.y + this.rand() * 3 - 1.5, 'sleep', k >= keep, first ? null : 'refill');
       }
     }
     if (!first) return;
@@ -297,7 +327,7 @@ export class Sim {
     if (isBelt(b)) b.items = [];
     else if (type === 'junction') b.q = [[], [], [], []];
     else if (type === 'router' || type === 'sorter') { b.item = null; b.cd = 0; b.from = 0; if (type === 'sorter') b.filter = null; }
-    else if (type === 'unloader') { b.filter = null; b.cd = 0; b.keep = null; } // null: default reserve, see keepOf
+    else if (type === 'unloader') { b.one = true; b.filter = null; b.cd = 0; b.keep = null; } // null: default reserve, see keepOf
     else if (type === 'miner') { const o = this.oreUnder(x, y); b.ore = o.type; b.n = o.n; b.prog = 0; b.on = 0; b.cd = 0; }
     else if (type === 'smelter' || type === 'assembler') { b.inv = {}; b.cur = null; b.prog = 0; b.out = null; b.on = 0; b.cd = 0; if (type === 'assembler') b.recipe = null; else b.outs = {}; }
     else if (type === 'generator') { b.coal = 0; b.fuel = 0; }
@@ -358,6 +388,10 @@ export class Sim {
     let node = null;
     for (const n of this.N) if (x < n.x + 2 && x + D.size > n.x && y < n.y + 2 && y + D.size > n.y) node = n;
     if (type === 'salvager' && !(node && node.x === x && node.y === y)) return `只能装在${COPY.landmarks.node}上`;
+    if ([1,2].some(z => {
+      const [a,b] = this.Z[z].nests[0];
+      return this.zones[z].nest.state!=='razed' && x<a+1 && x+D.size>a-1 && y<b+1 && y+D.size>b-1;
+    })) return '请先清除拆除机库';
     if (type !== 'salvager' && node) return `${COPY.landmarks.node}只能装${BUILD.salvager.n}`;
     for (let j = 0; j < D.size; j++) for (let i = 0; i < D.size; i++) {
       const cx = x + i, cy = y + j;
@@ -406,6 +440,8 @@ export class Sim {
     for (const o of this.covers(type, x, y)) { if (isBelt(o) && isBelt({ type })) keep = o.items; else this.bank(this.contents(o)); this.refund(BUILD[o.type].cost); this.del(o); }
     const b = this.put(type, x, y, dir, id && { id });
     if (keep) b.items = keep;
+    if (type === 'unloader') b.one = opt?.one !== false;
+    if (opt?.returnOff) b.returnOff = true;
     if (opt) { if (opt.recipe && type === 'assembler') b.recipe = opt.recipe; if (opt.filter && 'filter' in b) b.filter = opt.filter; if (Number.isFinite(opt.keep) && 'keep' in b) b.keep = opt.keep; }
     this.ghosts = this.ghosts.filter(g => !this.overlap(g, b));
     this.stats.built++;
@@ -437,6 +473,7 @@ export class Sim {
   }
   cmdRotate(id) {
     const b = this.buildings.get(id) || this.plans.find(q => q.id === id); if (!b) return; b.dir = ((b.dir || 0) + 1) % 4;
+    if (b.type === 'unloader') (b.opt || b).one = true;
     if (isTurret(b.type)) { b.ang = b.dir * Math.PI / 2; b.tg = 0; this._fansAt = -1; }
   }
   cmdRecipe(id, r) {
@@ -447,6 +484,10 @@ export class Sim {
   }
   cmdFilter(id, f) { const b = this.buildings.get(id); if (b && 'filter' in b) b.filter = f; }
   keepOf(b) { return b.keep !== null && b.keep !== undefined ? b.keep : b.filter === 'iron' || b.filter === 'copper' ? 50 : 0; }
+  outlet(x,y) {
+    const d = DX.findIndex((dx,i)=>this.at(x-dx,y-DY[i])?.type==='hq');
+    return d < 0 ? 0 : d;
+  }
   cmdKeep(id, n) { const b = this.buildings.get(id); if (b && b.type === 'unloader') b.keep = n; }
   cmdOverclock(id) {
     const b = this.buildings.get(id);
@@ -658,6 +699,7 @@ export class Sim {
         if (b.dir !== d) { const f = this.look(b.x + DX[b.dir], b.y + DY[b.dir]); if (f) st.type = 'router'; }
       } else if (b && eb && b.id === eb.id) { pd = d; continue; }
       else if (b && b.type === 'junction') { pd = d; continue; }
+      else if (b && isBelt(b) && b.dir !== d && b.dir % 2 === d % 2) { st.why = '反向穿过已有传送带，请改道'; steps.push(st); pd = d; continue; }
       else if (b && isBelt(b) && b.dir % 2 !== d % 2) st.type = 'junction';
       st.why = st.type === type && b && isBelt(b) ? null : this.whyPlan(st.type, x, y);
       steps.push(st); pd = d;
@@ -761,7 +803,17 @@ export class Sim {
     this.updHelper(dt);
     this.updCrew(dt);
     this.updPower(dt);
-    for (const b of this.buildings.values()) this.updBuilding(b, dt);
+    // Settle all inputs before sharing scarce stock. Rotate only after an accepted delivery.
+    const groups = new Map();
+    for (const b of this.buildings.values()) {
+      if (b.type !== 'unloader' || !b.filter) { this.updBuilding(b,dt); continue; }
+      if (!groups.has(b.filter)) groups.set(b.filter,[]);
+      groups.get(b.filter).push(b);
+    }
+    for (const [item, machines] of groups) {
+      const start = machines.findIndex(b=>b.id===this.lastUnload[item])+1;
+      for (let i=0; i<machines.length; i++) this.updBuilding(machines[(start+i)%machines.length],dt);
+    }
     this.updZones(dt);
     this.updWave(dt);
     this.updEnemies(dt);
@@ -840,20 +892,20 @@ export class Sim {
         return;
       }
       case 'unloader': {
-        if ((b.cd -= dt) > 0) return; b.cd = 0.2;
+        if ((b.cd -= dt) > 0) return;
         if (!b.filter) { b.st = 'norecipe'; return; }
         const nearHq = this.perim(b).some(c => { const t = this.at(c[0], c[1]); return t && t.type === 'hq'; });
         if (!nearHq) { b.st = 'nohq'; return; }
         if (!(this.stock[b.filter] >= 1)) { b.st = 'noin'; b.miss = b.filter; return; }
         // The reserve keeps automated consumers from starving construction.
-        if (this.stock[b.filter] <= this.keepOf(b)) { b.st = 'keep'; return; }
+        if (this.stock[b.filter] < this.keepOf(b)+1) { b.st = 'keep'; return; }
         b.st = 'ok';
         const per = this.perim(b);
-        for (let k = 0; k < 4; k++) {
-          const c = per[(b.rr + k) % 4], t = this.at(c[0], c[1]);
+        for (let k = 0; k < (b.one ? 1 : 4); k++) {
+          const c = per[b.one ? b.dir : (b.rr + k) % 4], t = this.at(c[0], c[1]);
           // Skip belts that lead straight back into HQ, otherwise the item would loop forever.
           if (!t || t.type === 'hq' || (isBelt(t) && (this.at(t.x + DX[t.dir], t.y + DY[t.dir]) || {}).type === 'hq')) continue;
-          if (this.offer(t, b.filter, c[2], c[3])) { b.rr = (b.rr + k + 1) % 4; this.stock[b.filter]--; const r = this.ringOut[Math.floor(this.t) % 60]; r[b.filter] = (r[b.filter] || 0) + 1; break; }
+          if (this.offer(t, b.filter, c[2], c[3])) { b.cd = .2; this.lastUnload[b.filter] = b.id; b.rr = (b.rr + k + 1) % 4; this.stock[b.filter]--; const r = this.ringOut[Math.floor(this.t) % 60]; r[b.filter] = (r[b.filter] || 0) + 1; break; }
         }
         return;
       }
@@ -923,12 +975,16 @@ export class Sim {
   // to the station, but only if more than one material comes down that line and the outlet really ends at the station:
   // a line of its own simply waits, and on any other outlet the surplus would just cause the next jam. Returns true if one moved.
   bypass(b) {
+    if (b.returnOff) return false;
     const per = this.perim(b), wants = k => this.uses(b, k) && (b.inv[k] || 0) < this.slotCap(b, k);
     for (const [x, y, sx, sy] of per) {
       const h = this.waiting(x, y, sx, sy); if (!h || !this.uses(b, h.i) || wants(h.i) || !this.upstream(h.t, wants, h.d)) continue;
       for (const [ox, oy, ix, iy] of per) {
         const o = this.at(ox, oy); if (!o || o === h.t || !this.leadsHome(ox, oy, ix, iy, h.i) || !this.offer(o, h.i, ix, iy)) continue;
-        h.take(); if (b.jam) b.jam.n = 0; b.sent = { i: h.i, t: this.t }; return true;
+        h.take(); if (b.jam) b.jam.n = 0; b.sent = { i: h.i, t: this.t, dx: ox-ix, dy: oy-iy };
+        b.returns = (b.returns || []).filter(q => this.t-q.t<60);
+        b.returns.push(b.sent);
+        return true;
       }
     }
     return false;
@@ -1190,6 +1246,7 @@ export class Sim {
     for (const e of this.enemies) {
       const d = Math.hypot(e.x-x,e.y-y);
       if (e.k === 'boss' && this.zoneOf(x,y)!==3 || d >= radius || (home && d >= 12)) continue;
+      if (e.mode === 'sleep' && this.zones[this.zoneOf(e.x,e.y)].deploy?.t<5-1e-8) continue;
       if (e.mode === 'sleep') this.rouse(e);
       else if (e.mode === 'wave' && e.k !== 'brute') { e.lure = 4; e.spot = this.t; }
       if (e.mode === 'hunt' || e.lure > 0) this.remember(e,x,y,false);
@@ -1438,10 +1495,11 @@ export class Sim {
   spawnPack(k0) {
     const p = this.player;
     for (let tries = 0; tries < 40; tries++) {
-      const a = this.rand() * 6.283, d = 11 + this.rand() * 4, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
-      const k = idx(Math.floor(x), Math.floor(y)); if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[k] || this.clean(x, y)) continue;
+      const a = this.rand() * 6.283, d = 14 + this.rand() * 4, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      const k = idx(Math.floor(x), Math.floor(y)); if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[k] || this.clean(x, y) || !this.safeSpawn(x,y,'hunt')) continue;
+      if (tries < 25 && this.clearLine(p.x,p.y,x,y)) continue;
       const z = zoneAt(Math.floor(x), Math.floor(y)), n = this.thin(this.crowd(k0));
-      for (let i = 0; i < n; i++) { const e = this.spawnEnemy(i % 4 === 3 ? 'spitter' : (z >= 2 && i === 0 && n > 6) ? 'brute' : 'runner', x, y, 'hunt'); if(e)this.remember(e,p.x,p.y,false); if (e && !i) this.cueAt(e.k + 'Rouse', x, y); }
+      for (let i = 0; i < n; i++) { const e = this.spawnEnemy(i % 4 === 3 ? 'spitter' : (z >= 2 && i === 0 && n > 6) ? 'brute' : 'runner', x, y, 'hunt', false, 'hunt'); if(e)this.remember(e,p.x,p.y,false); if (e && !i) this.cueAt(e.k + 'Rouse', x, y); }
       return;
     }
   }
@@ -1480,19 +1538,26 @@ export class Sim {
   startDeploy(z) {
     const Z = this.Z[z]; this.takeBag(Z.kit, true);
     const b = this.put('relay', Z.pad[0], Z.pad[1], 0);
-    this.zones[z].deploy = { t: 0, dur: Z.dur, next: 2, k: 0, id: b.id };
+    this.zones[z].deploy = { t: 0, dur: Z.dur, next: 5, k: 0, id: b.id };
     this._bub = this.bubble();
     this.say(COPY.hints.relayDeploying, 'warn'); this.mark('deploy:' + z);
     // Deploying with the boss alive is allowed but enrages it; killing it first is the safer, slower route.
     const boss = z === 3 && this.enemies.find(e => e.k === 'boss' && e.hp > 0);
-    if (boss) { boss.max *= 1.5; boss.hp = boss.max; if (boss.mode === 'sleep') this.rouse(boss); if (this.sighted(boss)) this.say(COPY.events.bossEnrage, 'bad'); }
-    for (const e of this.enemies) if (e.mode === 'sleep' && zoneAt(Math.floor(e.x), Math.floor(e.y)) === z && Math.hypot(e.x - Z.pad[0], e.y - Z.pad[1]) < 16) e.mode = 'siege';
+    if (boss) { boss.max *= 1.5; boss.hp = boss.max; if (this.sighted(boss)) this.say(COPY.events.bossEnrage, 'bad'); }
+  }
+  wakeDefense(z) {
+    const Z = this.Z[z];
+    for (const e of this.enemies) if (e.mode === 'sleep' && zoneAt(Math.floor(e.x), Math.floor(e.y)) === z && Math.hypot(e.x - Z.pad[0], e.y - Z.pad[1]) < 16) {
+      if (e.k === 'boss') this.rouse(e);
+      else e.mode = 'siege';
+    }
   }
   updZones(dt) {
     for (let z = 1; z < 4; z++) {
       const S = this.zones[z], Z = this.Z[z];
       if (S.deploy) {
         const d = S.deploy; d.t += dt; d.next -= dt;
+        if (!d.awake && d.t >= 5-1e-8) { d.awake = true; this.wakeDefense(z); }
         if(z===3){
           const stage=Math.min(2,Math.floor(d.t/20));
           if(stage!==d.stage){
@@ -1501,13 +1566,13 @@ export class Sim {
             this.say(['旧城照明已恢复','温室冻雾喷口已关闭','三号避难所电梯预热中'][stage],'good');
           }
         }
-        if (d.next <= 0) {
+        if (d.awake && d.next <= 1e-8) {
           d.next = 7.5; d.k++;
           const n = this.thin(this.crowd((3 + d.k + z) * (0.6 + 0.4 * this.tune.waveStrength)));
           for (let tries = 0; tries < 60; tries++) {
-            const a = this.rand() * 6.283, r = 13 + this.rand() * 5, x = Z.pad[0] + Math.cos(a) * r, y = Z.pad[1] + Math.sin(a) * r;
-            if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[idx(Math.floor(x), Math.floor(y))] || zoneAt(Math.floor(x), Math.floor(y)) !== z) continue;
-            for (let i = 0; i < n; i++) this.spawnEnemy(i % 5 === 4 ? 'spitter' : (d.k >= 3 && i === 0) ? 'brute' : 'runner', x, y, 'siege');
+            const a = this.rand() * 6.283, r = 14 + this.rand() * 8, x = Z.pad[0] + Math.cos(a) * r, y = Z.pad[1] + Math.sin(a) * r;
+            if (!inMap(Math.floor(x), Math.floor(y)) || !this.reach[idx(Math.floor(x), Math.floor(y))] || zoneAt(Math.floor(x), Math.floor(y)) !== z || !this.safeSpawn(x,y,'siege')) continue;
+            for (let i = 0; i < n; i++) this.spawnEnemy(i % 5 === 4 ? 'spitter' : (d.k >= 3 && i === 0) ? 'brute' : 'runner', x, y, 'siege', false, 'siege');
             break;
           }
         }
@@ -1515,6 +1580,8 @@ export class Sim {
         continue;
       }
       if (S.claimed) {
+        if ((S.tide -= dt) <= 0) { S.tide = 180; this.populate(z, false); }
+        if (S.nest && !this.won) this.tickNest(z, dt);
         const relay = this.at(...Z.pad);
         if (relay && this.power.sat > 0.5 && S.stab < 100) { S.stab = Math.min(100, S.stab + dt * 100 / this.tune.stabTime); if (S.stab >= 100) { this.say(COPY.hints.zoneStabilized, 'good'); this.mark('stable:' + z); } }
       } else if ((S.tide -= dt) <= 0) {
@@ -1522,8 +1589,49 @@ export class Sim {
       }
     }
   }
+  tickNest(z, dt) {
+    const n = this.zones[z].nest;
+    if (n.state !== 'thawed') return;
+    if (n.delay > 0) {
+      const wait = Math.min(dt,n.delay);
+      dt -= wait; n.delay -= wait;
+      if (n.delay > 1e-8) return;
+      n.delay = 0;
+      this.say(this.Z[z].n + '拆除机库已暴露，120 秒内开火摧毁', 'warn');
+    }
+    const before = n.left;
+    n.left = Math.max(0, before - dt);
+    if (before > 30 && n.left <= 30) this.say(this.Z[z].n + '拆除机库将在 30 秒后恢复出怪', 'warn');
+    if (n.left < 1e-8) {
+      n.left = 0; n.state = 'active';
+      this.say(this.Z[z].n + '拆除机库恢复出怪，仍可摧毁', 'bad');
+      this.planWave();
+    }
+  }
+  hitNest(z, damage) {
+    const n = this.zones[z]?.nest;
+    if (!n || n.delay > 0 || !['thawed','active'].includes(n.state)) return false;
+    n.hp = Math.max(0, n.hp - damage);
+    const [x,y] = this.Z[z].nests[0];
+    this.cueAt('hit',x,y);
+    if (!n.hp) {
+      n.state = 'razed'; n.left = 0; this.clearOrigin(z);
+      this.cueAt('boom',x,y); this.fx.push({k:'boom',x,y,t:.4,c:'#ffaf69'});
+      this.say(this.Z[z].n + '拆除机库已清除，邻区仍会来袭', 'good');
+      this.mark('raze:'+z);
+    }
+    return true;
+  }
+  clearOrigin(z) {
+    this.wave.queue = this.wave.queue.filter(([,x,y]) => zoneAt(x,y) !== z);
+    const plan = this.wave.plan;
+    if (plan && (plan.from || [[plan.zone]]).some(([a])=>a===z)) this.planWave();
+  }
   claim(z) {
     const S = this.zones[z], Z = this.Z[z]; S.deploy = null; S.claimed = true; S.stab = 0; this._bub = this.bubble();
+    if (S.nest) S.nest = newNest(true,4.2);
+    S.tide = 180;
+    this.clearOrigin(z);
     if (!this.at(...Z.pad)) this.put('relay', Z.pad[0], Z.pad[1], 0);
     for (const e of this.enemies) if (zoneAt(Math.floor(e.x), Math.floor(e.y)) === z) { e.hp = 0; this.fx.push({ k: 'boom', x: e.x, y: e.y, t: 0.3, c: '#aaffee' }); }
     this.enemies = this.enemies.filter(e => e.hp > 0);
@@ -1532,18 +1640,19 @@ export class Sim {
     if (!this.tech.salvager) { this.tech.salvager = true; this.say(`解锁「${BUILD.salvager.n}」：把它装到${COPY.landmarks.node}上`, 'good'); }
     if (z === 3) {
       this.stats.handover ??= {sectors:this.claimedCount(), cores:(this.stats.manual.core||0)+(this.stats.auto.core||0), elapsed:this.played()};
-      this.won = true; this.mark('win'); this.wave.queue = []; }
-    if (this.wave.plan && (this.wave.plan.from || [this.wave.plan.zone]).some(q => (q[0] || q) === z)) this.planWave();
+      this.won = true; this.stats.pendingFilm = true; this.mark('win'); this.wave.queue = []; }
     this._dirty = true;
   }
   relapse(z) {
     const S = this.zones[z]; S.claimed = false; S.stab = 0; S.tide = 30; S.deploy = null; this._bub = this.bubble(); this._dirty = true;
+    if (S.nest) S.nest = newNest(false);
+    this.planWave();
     this.say(COPY.hints.relayLost, 'bad'); this.mark('relapse:' + z); this.cueAt('relayLost', this.player.x, this.player.y);
   }
 
   // ---------- waves ----------
-  frontier() { const r = []; for (let z = 1; z < 4; z++) if (!this.zones[z].claimed && this.Z[z].adj.some(a => this.zones[a].claimed)) r.push(z); return r; }
-  waveBudget(n) { return (4 + 2.4 * n) * (1 + this.tune.heatFactor * this.heat / 90) * this.tune.waveStrength * SQUAD[this.squad].foes; }
+  frontier() { const r = []; for (let z = 1; z < 4; z++) if (this.zones[z].nest?.state === 'active' || (!this.zones[z].claimed && this.Z[z].adj.some(a => this.zones[a].claimed))) r.push(z); return r; }
+  waveBudget(n) { return (4 + 2.16 * n) * (1 + this.tune.heatFactor * this.heat / 90) * this.tune.waveStrength * SQUAD[this.squad].foes; }
   // from: the gates it comes through, as [zone, index of the nest]. Fewer than wanted when the frozen land has no more.
   planWave() {
     const f = this.frontier(), n = this.wave.n + 1; if (!f.length) { this.wave.plan = null; return; }
@@ -1561,7 +1670,14 @@ export class Sim {
   }
   updWave(dt) {
     const W = this.wave;
-    if (W.queue.length && (W.qcd -= dt) <= 0) { W.qcd = 0.3 / SQUAD[this.squad].foes; const q = W.queue.shift(); this.spawnEnemy(q[0], q[1] + this.rand() * 2 - 1, q[2] + this.rand() * 2 - 1, 'wave'); }
+    if (W.queue.length && (W.qcd -= dt) <= 0) { W.qcd = 0.3 / SQUAD[this.squad].foes; const q = W.queue.shift(), origin = this.zones[zoneAt(q[1],q[2])];
+      if (!origin.claimed || origin.nest?.state === 'active') {
+        const e = this.spawnEnemy(q[0], q[1]+this.rand()*2-1, q[2]+this.rand()*2-1, 'wave', false, 'wave');
+        if (!e) {
+          q[3] ??= this.t + this.tune.waveInterval*.75;
+          if (q[3]>this.t) W.queue.push(q);
+        }
+      } }
     if (this.cheat.noWaves || this.won || !W.plan) return;
     if (this.grace) { if (this.obj < 5 && this.t < 900) return; this.grace = false; W.next = 90; }
     W.next -= dt; if (W.next <= 0) this.fireWave();
@@ -1574,16 +1690,19 @@ export class Sim {
     const nests = (W.plan.from || [[W.plan.zone, 0]]).map(([z, i]) => this.Z[z].nests[i]), u = W.plan.units, L = [];
     let turn = 0; for (const k in u) for (let i = this.thin(u[k]); i > 0; i--) { const ns = nests[turn++ % nests.length]; L.push([k, ns[0], ns[1]]); }
     for (let i = L.length - 1; i > 0; i--) { const j = this.ri(0, i); [L[i], L[j]] = [L[j], L[i]]; }
+    if (!W.queue.length) W.qcd = 1.2;
     W.queue.push(...L); this.mark('wave:' + W.n); for (const q of nests) this.cueAt('shutter', ...q); // nothing is announced, a gate rattles where they come from
     this.planWave();
   }
 
   // ---------- enemies ----------
   // skip: draws the same numbers and takes the same id, but nobody appears.
-  spawnEnemy(k, x, y, mode, skip) {
+  spawnEnemy(k, x, y, mode, skip, source) {
+    const origin = this.zoneOf(x,y);
     if (this.Y && k !== 'boss') k = 'runner'; // the sample ships one enemy type
     if (this.enemies.length >= this.crowd(MAX_ENEMIES)) return null;
     if (this.foeShut(Math.floor(x), Math.floor(y))) { x = Math.floor(x) + 0.5; y = Math.floor(y) + 0.5; let f = false; for (let r = 1; r < 5 && !f; r++) for (let a = 0; a < 8 && !f; a++) { const nx = x + Math.round(Math.cos(a * 0.785)) * r, ny = y + Math.round(Math.sin(a * 0.785)) * r; if (!this.foeShut(Math.floor(nx), Math.floor(ny))) { x = nx; y = ny; f = true; } } if (!f) return null; }
+    if (source && (origin !== this.zoneOf(x,y) || !this.safeSpawn(x,y,source))) return null;
     const hp = ENEMY[k].hp * this.tune.enemyHp, e = { id: this.nextId++, k, x, y, hp, max: hp, mode, phase:mode==='sleep'?'dormant':'investigate',lastX:x,lastY:y,contact:this.t, cd: this.rand(), tg: 0, scan: 0, s1: 3, s2: 8, hx: x, hy: y };
     if (skip) return null; this.enemies.push(e); return e;
   }
@@ -1596,6 +1715,11 @@ export class Sim {
   hurtBuilding(b, d) {
     if (b.type === 'hq' && this.cheat.god) return;
     if (this.t - (b.gnaw || -9) > 0.6) { b.gnaw = this.t; this.cueAt('gnaw', ...this.mid(b)); }
+    if (d>0 && (b.type==='hq' || b.type==='relay') && !(b.alertUntil>this.t)) {
+      b.alertUntil = this.t + 5;
+      this.cueAt('underAttack',...this.mid(b));
+      this.say((b.type==='hq' ? '维修站' : this.Z[b.zone].n+'信标')+'正在遭受攻击！','bad');
+    }
     b.hp -= d; b.hitT = this.t; if (b.hp > 0 || !this.buildings.has(b.id)) return;
     this.del(b); this.stats.lostBuildings++; const [x, y] = this.mid(b); this.cueAt('boom', x, y); this.fx.push({ k: 'boom', x, y, t: 0.4, c: '#ffaa55' });
     if (b.type === 'hq') { this.lost = true; this.mark('lost'); this.say('维修站被拆毁', 'bad'); return; }
@@ -1603,7 +1727,7 @@ export class Sim {
       const z = b.zone; if (this.zones[z].deploy) { this.zones[z].deploy = null; this._bub = null; this.say(COPY.hints.relayLost, 'bad'); this.mark('deployFail:' + z); this.cueAt('relayLost', x, y); } else this.relapse(z);
       return;
     }
-    this.ghosts.push({ type: b.type, x: b.x, y: b.y, dir: b.dir, recipe: b.recipe, filter: b.filter, keep: b.keep }); if (this.ghosts.length > 200) this.ghosts.shift();
+    this.ghosts.push({ type: b.type, x: b.x, y: b.y, dir: b.dir, recipe: b.recipe, filter: b.filter, keep: b.keep, one: !!b.one, returnOff: b.returnOff }); if (this.ghosts.length > 200) this.ghosts.shift();
   }
   // Bucketed Dijkstra. Buildings are passable at extra cost because enemies chew through them; belts are simply walked across.
   field(name, sources, maxD) {
@@ -1676,7 +1800,7 @@ export class Sim {
       this._nextHum=this.t+2;
       for(const b of this.buildings.values())if((b.type==='generator'&&b.fuel>0||b.type==='salvager'&&b.st==='ok')&&this.active(b)){
         const [x,y]=this.mid(b);
-        for(const e of E)if(e.mode==='sleep'&&Math.hypot(e.x-x,e.y-y)<5){
+        for(const e of E)if(e.mode==='sleep' && !(this.zones[this.zoneOf(e.x,e.y)].deploy?.t<5-1e-8) && Math.hypot(e.x-x,e.y-y)<5){
           this.rouse(e);this.remember(e,x,y,false);
         }
       }
@@ -1697,6 +1821,7 @@ export class Sim {
         if(e.lockEnd>this.t)spd*=1.25;
       }
       const visible=direct&&(pd<=range||e.lockEnd>this.t);
+      if (e.mode === 'sleep' && this.zones[ez].deploy?.t < 5-1e-8) continue;
       if(e.mode==='sleep'){
         if(pd>Math.max(9,this.tune.torchRange)){e.beam=0;continue;}
         const torch=pd<=this.tune.torchRange&&this.torch(p);
@@ -1755,13 +1880,18 @@ export class Sim {
   }
   releaseGuards(e){
     const dep=this.zones[3].deploy;
+    if (dep && !dep.awake) return;
     for (const [j,ratio] of [.70,.35].entries()) {
       if(e.hp>e.max*ratio || (e.opened||0)>j) continue;
       e.opened=j+1;
       const x=94.5,y=j?44.5:27.5;
       this.cueAt('shutter',x,y);
       for(let i=0;i<this.crowd(3);i++){
-        const unit=this.spawnEnemy('runner',x+i*.49,y,dep?'siege':'hunt');
+        let unit;
+        for (let k=0; k<24 && !unit; k++) {
+          const a = k * 2.4, r = k*.38;
+          unit = this.spawnEnemy('runner',x+i*.49+Math.cos(a)*r,y+Math.sin(a)*r,dep?'siege':'hunt',false,'guard');
+        }
         if(unit)this.remember(unit,e.lastX,e.lastY,false);
       }
     }
@@ -1789,7 +1919,16 @@ export class Sim {
       if (b.foe) {
         const p = this.players.find(q => !q.dead && Math.hypot(q.x - b.x, q.y - b.y) < 0.45); if (p) { this.hurtPlayer(b.dmg, false, p, Math.atan2(-b.vy, -b.vx)); b.t = 0; continue; }
         const t = this.at(tx, ty); if (t && (t.id === b.tg || !isLogi(t))) { this.hurtBuilding(t, b.dmg); b.t = 0; }
-      } else for (const e of this.enemies) if (e.hp > 0 && Math.hypot(e.x - b.x, e.y - b.y) < ENEMY[e.k].r + 0.18) { this.cueAt('hit', e.x, e.y); this.hurtEnemy(e, b.dmg, b.ap); b.t = 0; break; }
+      } else if (b.fromRig && [1,2].some(z=>{
+        const [x,y] = this.Z[z].nests[0];
+        return Math.hypot(b.x-x,b.y-y) <= 1.25 && this.hitNest(z,b.dmg);
+      })) b.t=0;
+      else for (const e of this.enemies) if (e.hp > 0 && Math.hypot(e.x - b.x, e.y - b.y) < ENEMY[e.k].r + 0.18) { this.cueAt('hit', e.x, e.y); this.hurtEnemy(e, b.dmg, b.ap);
+        if (e.hp>0 && e.k==='runner' && !(e.knockUntil>this.t)) {
+          const scale = .25 / (Math.hypot(b.vx,b.vy)||1);
+          this.moveFoe(e,b.vx*scale,b.vy*scale); e.knockUntil=this.t+.45;
+        }
+        b.t = 0; break; }
     }
     if (this.bullets.length) this.bullets = this.bullets.filter(b => b.t > 0);
   }
@@ -1840,6 +1979,15 @@ export class Sim {
       for (const k in TUNE_DEF) s.tune[k] = TUNE_DEF[k][0];
       for (const p of s.players) p.air = Math.min(p.air, s.maxAir());
       if (s.wave && Number.isFinite(s.wave.next)) s.wave.next = Math.min(s.wave.next, s.tune.waveInterval);
+    }
+    for (const z of [1,2]) s.zones[z].nest ??= newNest(s.zones[z].claimed);
+    if ((o.rules||0)<44) {
+      if (s.tune.waveInterval===120) s.tune.waveInterval=132;
+      for (const z of s.zones) if (z.deploy) z.deploy.awake=true;
+      for (const b of s.buildings.values()) if (b.type==='unloader') b.one ??= false;
+      for (const p of s.plans) if (p.type==='unloader') p.opt.one=false;
+      for (const g of s.ghosts) if (g.type==='unloader') g.one=false;
+      s.rules=44;
     }
     s.known = 'known' in o ? unpackKnown(o.known) : new Uint8Array(MAP_W * MAP_H);
     if (!('known' in o)) { s.lamps = s.power.supply > 0 ? 1 : 0; for (const b of [...s.buildings.values(), ...s.plans]) if (isTurret(b.type)) { b.dir = s.facing(b.x, b.y); b.ang = b.dir * Math.PI / 2; } } // turrets had no direction before v0.3.1

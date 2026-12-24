@@ -41,7 +41,7 @@ test('junction keeps crossing lines apart, sorter splits by item', () => {
 });
 
 test('unloader reserve stops automation from draining construction stock', () => {
-  const s = quiet(); s.stock.iron = 100; s.cmdBuild('unloader', 17, 33, 0, { filter: 'iron' }); lay(s, [[17, 32], [17, 5]]); run(s, 90);
+  const s = quiet(); s.stock.iron = 100; s.cmdBuild('unloader', 17, 33, 3, { filter: 'iron' }); lay(s, [[17, 32], [17, 5]]); run(s, 90);
   near(s.stock.iron, 50, 1, 'iron floor');
 });
 
@@ -109,7 +109,7 @@ test('unloader keeps building materials in reserve by default but not intermedia
 
 test('kit assembler keeps one spare and leaves the rest of the materials alone', () => {
   const s = quiet(); Object.assign(s.stock, { iron: 500, copper: 500, circuit: 100, core: 20 }); s.cmdBuild('generator', 24, 28); s.at(24, 28).coal = 1e6;
-  s.cmdBuild('unloader', 16, 37, 0, { filter: 'circuit' }); s.cmdBuild('unloader', 17, 37, 0, { filter: 'core' }); assert.equal(s.cmdBuild('assembler', 16, 38, 0, { recipe: 'relay_kit' }), null);
+  s.cmdBuild('unloader', 16, 37, 1, { filter: 'circuit' }); s.cmdBuild('unloader', 17, 37, 1, { filter: 'core' }); assert.equal(s.cmdBuild('assembler', 16, 38, 0, { recipe: 'relay_kit' }), null);
   s.cmdBelt(s.planBelt(s.route(15, 38, 15, 36), 'belt')); const a = s.at(16, 38);
   for (let i = 0; i < 60 * 180; i++) s.step(1 / 60);
   assert.ok(s.stock.relay_kit >= 1 && s.stock.relay_kit <= 2, 'kits ' + s.stock.relay_kit); assert.equal(a.st, 'stocked'); assert.ok(s.stock.circuit >= 60 && s.stock.core >= 10);

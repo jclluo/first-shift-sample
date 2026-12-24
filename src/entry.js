@@ -22,7 +22,7 @@ export const entryMethods = {
   inside(p = this.player) { return !!p.enter && p.enter.t < (p.enter.k === 'truck' ? STEP : OUT); },
   truckX() {
     const e = this.player.enter;
-    if (!e || e.k !== 'truck' || e.t >= DRIVE) return TRUCK.x;
+    if (!e || e.still || e.k !== 'truck' || e.t >= DRIVE) return TRUCK.x;
     const k = Math.max(0, e.t - ARRIVAL.approach) / (DRIVE - ARRIVAL.approach);
     return FROM + (TRUCK.x - FROM) * (1 - Math.pow(1 - k, 1.7));
   },

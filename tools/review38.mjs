@@ -1,7 +1,7 @@
 import {open,sleep} from './browser.mjs';
 import {mkdirSync,readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const base=new URL('../output/First-Shift-v0.3.8.html',import.meta.url).href;
+const base=new URL('../output/First-Shift-v0.4.4-admin.html',import.meta.url).href;
 const out='output/review/';mkdirSync(out,{recursive:true});
 const mode=process.argv[2]||'all';
 async function scene(key,query,play,opts={}){
@@ -64,16 +64,12 @@ for(const [w,h,dpr] of [[1366,768,1],[1920,1080,2]])await scene('hud','?state=0'
 },{w,h,dpr});
 await scene('film','',async({j,wait,b,press})=>{
  const save=readFileSync('tmp/prewin.json','utf8');
- await j('localStorage.setItem("first-shift-save-v037-study",'+JSON.stringify(save)+');location.reload();true');await sleep(1400);await wait('!!window.FL');
- await j("document.querySelector('[data-act=continue]').click()");await press('Space');await wait('FL.sim.won');await wait('!!document.querySelector("#reportFilm")');
- for(const [t,n] of [[10.4,'27-bay'],[21.32,'28-bell-black'],[23.5,'29-handover']]){
-  await wait('+reportFilm.dataset.at>='+t,20000);console.log(n,await j('[reportFilm.dataset.at,handoff.hidden,skipFilm.hidden]'));
-  if(t===23.5){
-    await wait('!handoff.hidden || document.querySelector("#endingTrailer")?.currentTime>0');
-    if(await j('handoff.hidden'))await press('Space');
-    await wait('!handoff.hidden&&skipFilm.hidden');await sleep(560);
-  }else assert.ok(await j('handoff.hidden'));
-  await b.shot(out+n+'.png');
- }
+ await j('localStorage.setItem("first-shift-admin-v043",'+JSON.stringify(save)+');location.reload();true');await sleep(1400);await wait('!!window.FL');
+ await j("document.querySelector('[data-act=continue]').click()");await press('Space');await wait('FL.sim.won');await wait('document.querySelector("#endingTrailer")?.currentTime>0');
+ await press('Space');assert.ok(await j('handoff.hidden&&skipFilm.hidden'));
+ await wait('endingTrailer.currentTime>2');await b.shot(out+'27-trailer.png');
+ await j('endingTrailer.currentTime=endingTrailer.duration-1');
+ await wait('!handoff.hidden&&skipFilm.hidden');await sleep(560);
+ await b.shot(out+'29-handover.png');
  console.log(await j('handoff.innerText'));await j("document.querySelector('#handoff [data-act=replay]').click()");await sleep(750);await press('Escape');assert.ok(await j('!handoff.hidden&&skipFilm.hidden'));
 });

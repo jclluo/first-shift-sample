@@ -39,9 +39,8 @@ function melt(n) {
   thaw = c;
 }
 export function showOpening(claimed = 0) { opening.claimed = claimed; opening.to = null; melt(claimed); shown = true; dive = null; cv.hidden = false; cv.style.opacity = 1; document.body.classList.remove('dive'); }
-// Runs `enter` at the end of the dive and clears over the running game. Any key or click cuts it short, from wherever the dive has got to.
-export function diveIn(enter) { if (dive) return; dive = { k: 0, out: 0, done: false, enter }; document.body.classList.add('dive'); if (calm()) land(); }
-export function skipDive() { if (dive && !dive.done) land(); }
+// Runs `enter` at the end of the dive and clears over the running game.
+export function diveIn(enter) { if (dive) return; dive = { k: 0, out: 0, done: false, enter }; document.body.classList.add('dive'); }
 function land() { dive.done = true; dive.enter(); document.body.classList.remove('dive'); }
 function hide() { shown = false; dive = null; opening.to = null; cv.hidden = true; document.body.classList.remove('dive'); }
 
@@ -50,7 +49,7 @@ export function drawOpening(dt) {
   if (dive && dive.done) { dive.out += dt / CLEAR; if (dive.out >= 1) { hide(); return; } }
   else if (dive) { dive.k = Math.min(1, dive.k + dt / DIVE); }
   const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(devicePixelRatio || 1, 1.5), pw = Math.round(w * r), ph = Math.round(h * r); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  const still = calm(), k = dive ? ease(dive.k) : 0, fit = Math.max(w / W, h / H) * 1.05 * (still ? 1 : 1 + 0.012 * Math.sin(t * 0.13)), z = fit * Math.pow(7, k);
+  const still = calm(), k = dive && !still ? ease(dive.k) : 0, fit = Math.max(w / W, h / H) * 1.05 * (still ? 1 : 1 + 0.012 * Math.sin(t * 0.13)), z = fit * Math.pow(7, k);
   // The lamp rests left of the middle and moves to the centre during the dive; the map always fills the screen.
   const x0 = clamp(w * 0.37, w - (W - HQ[0]) * fit, HQ[0] * fit), y0 = clamp(h * 0.5, h - (H - HQ[1]) * fit, HQ[1] * fit), X = x0 + (w / 2 - x0) * k, Y = y0 + (h / 2 - y0) * k, at = ([x, y]) => [X + (x - HQ[0]) * z, Y + (y - HQ[1]) * z];
   const [ox, oy] = at([0, 0]); ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.fillStyle = '#1b2433'; ctx.fillRect(0, 0, w, h);
@@ -71,7 +70,6 @@ export function drawOpening(dt) {
   // Only the edges sink into dusk, the lamp stays lit. There is no black frame between the map and the gate.
   const dusk = 0.8 * ease(clamp((dive.k - DUSK) / (1 - DUSK), 0, 1));
   if (dusk > 0) { const g = ctx.createRadialGradient(X, Y, 0, X, Y, Math.hypot(w, h) * 0.55); g.addColorStop(0, 'rgba(30,20,14,0)'); g.addColorStop(0.35, `rgba(20,17,18,${dusk * 0.6})`); g.addColorStop(1, `rgba(9,13,21,${dusk})`); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
-  if (dive.k > 0) skipHint(ctx, w, h, clamp(dive.k * 5, 0, 1));
   if (dive.done) { // the picture clears; what is left of its lamp shrinks into the lamp over the gate
     const u = ease(clamp(dive.out, 0, 1)), [gx, gy] = opening.to || [X, Y]; ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = `rgba(0,0,0,${1 - u})`; ctx.fillRect(0, 0, w, h); ctx.globalCompositeOperation = 'source-over';
     if (k > 0.5) glow(0.5 * flick * (1 - u) * Math.min(1, u * 4), 30 * z * (1 - 0.7 * u),X + (gx - X) * u, Y + (gy - Y) * u);
@@ -86,13 +84,6 @@ function names(at, w) {
     if (i) { ctx.font = `600 ${px * 0.76}px "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif`; const n = own ? COPY.opening.claimed : COPY.zoneStates.frozen.label; ctx.strokeText(n, x, Y + px * 1.25); ctx.fillStyle = own ? '#ffc56b' : '#8fa5b8'; ctx.fillText(n, x, Y + px * 1.25); }
   });
 }
-// "Any key skips", at the same place in the dive and in the ride. w and h in CSS pixels, a: 0 to 1.
-export function skipHint(g, w, h, a = 1) {
-  if (!(a > 0)) return; const k = clamp(Math.min(w / 1600, h / 900), 1, 2.4);
-  g.save(); g.globalAlpha = 0.6 * Math.min(1, a); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `700 ${14 * k}px "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif`;
-  g.lineWidth = 3.5 * k; g.strokeStyle = 'rgba(22,38,46,.92)'; g.strokeText(COPY.opening.skip, w / 2, h - 34); g.fillStyle = '#d6e2ec'; g.fillText(COPY.opening.skip, w / 2, h - 34); g.restore();
-}
-
 // ---------- lights of the arrival ----------
 // Levels come from entry.js. World positions in tiles; the marker lamps are pixels of the 1280 x 768 truck sprite, 256 to a tile.
 const GATE = [2.2, 34.35], MARKS = [[1207, 156], [60, 267]];

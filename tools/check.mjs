@@ -8,8 +8,17 @@ import { open, sleep } from './browser.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), url = pathToFileURL(join(root, 'dist', 'index.html')).href, out = process.argv[2] || join(root, 'screenshots');
 mkdirSync(out, { recursive: true });
-// Entering from the start page begins with a dive into the map; a key press cuts it short here.
-const click = async (b, sel) => { for (let i = 0; i < 60 && !(await b.js(`!!document.querySelector(${JSON.stringify(sel)})`)); i++) await sleep(50); await b.js(`document.querySelector(${JSON.stringify(sel)}).click()`); if (await b.js('FL.opening.diving&&!!document.querySelector("body.dive")')) { await b.down('KeyZ'); await b.up('KeyZ'); }; if (await b.js('!!(FL.sim&&FL.sim.player.enter&&FL.sim.player.enter.k==="truck"&&!FL.modal)')) { await b.down('KeyZ'); await b.up('KeyZ'); await sleep(1700); } };
+// Wait for the actual handoff to controls.
+const click = async (b, sel) => {
+  const button = 'document.querySelector('+JSON.stringify(sel)+')';
+  await b.waitFor('!!'+button,sel);
+  await b.js(button+'.click()');
+  await b.waitFor('!FL.opening.diving','dive',500);
+  if (await b.js('FL.sim.player.enter?.k==="truck"&&!FL.modal')) {
+    await b.waitFor('!FL.sim.player.enter && !FL.zoom','arrival',650);
+    await sleep(400);
+  }
+};
 
 // Start screen -> walk to the relay -> install -> hold for 40 s -> thaw -> crate -> work order.
 async function loop() {
@@ -153,7 +162,7 @@ async function tools() {
   await press('KeyH'); await b.shot(join(out, '30-help.png')); assert.match(await b.js('document.getElementById("sheet").textContent'), /框选与复制/);
   assert.deepEqual(b.errors, []); console.log('tools ok ' + await b.js('Math.round(FL.view.fps)') + ' fps'); await b.close();
 }
-// Loading page, night map, the dive in full and cut short, thawed ground after a save, reduced motion.
+// Loading page, night map, the locked dive, thawed ground after a save, reduced motion.
 async function opening() {
   const b = await open(url), press = sel => b.js(`document.querySelector(${JSON.stringify(sel)}).click()`), st = () => b.js('[FL.opening.shown,FL.opening.diving,FL.modal,FL.opening.claimed]'), bright = () => b.js(`(()=>{const c=document.getElementById('opening'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,g=0;for(let i=0;i<d.length;i+=1604){n++;g+=d[i+1]-d[i+2]}return g/n})()`);
   await b.shot(join(out, '31-loading.png')); await sleep(1500); await b.shot(join(out, '32-title.png')); assert.deepEqual(await st(), [true, false, 'start', 0]); assert.equal(await b.js('!document.getElementById("boot")'), true); assert.match(await b.js('document.querySelector(".slip").textContent'), /4,016/); const night = await bright();
@@ -161,14 +170,15 @@ async function opening() {
   await b.js(`for(let i=0;i<5;i++)FL.sim.say('left behind');window.__clear=[];(function look(){if(FL.opening.shown&&!FL.opening.diving&&!FL.modal)__clear.push(FL.view.scene);requestAnimationFrame(look)})()`);
   await press('[data-act=scenario]'); assert.deepEqual((await st()).slice(0, 3), [true, true, 'start']); await sleep(700); await b.shot(join(out, '33-dive.png')); for (let i = 0; i < 60 && (await st())[0]; i++) await sleep(60); assert.deepEqual(await st(), [false, false, null, 0]); assert.ok(await b.js('FL.sim.t<3'), 'the shift starts after the dive');
   assert.ok(await b.js('FL.seen<=FL.sim.evN&&!FL.toasts.some(q=>q.msg==="left behind")'), 'no news from the game that was left behind'); assert.deepEqual(await b.js('[__clear.length>0,[...new Set(__clear)]]'), [true, ['ride']], 'the title music does not return over the truck');
+  await b.waitFor('!FL.sim.player.enter','arrival',600);
   await b.js('FL.sim.zones[1].claimed=FL.sim.zones[2].claimed=true'); await press('#corner [data-act=menu]'); await sleep(1300); assert.deepEqual(await st(), [true, false, 'start', 2]); assert.match(await b.js('document.querySelector(".slip").textContent'), /已接管 2 \/ 3/); assert.ok(await bright() > night + 4, 'claimed ground is green'); await b.shot(join(out, '34-title-thawed.png'));
-  await b.down('Enter'); await b.up('Enter'); await sleep(80); assert.equal((await st())[1], true); await b.down('Space'); await b.up('Space'); assert.equal((await st())[2], null, 'any key lands at once'); assert.equal(await b.js('FL.sim.zones[2].claimed&&!FL.keys.size'), true); await sleep(900); assert.equal((await st())[0], false);
-  await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await press('#corner [data-act=menu]'); await sleep(200); await press('[data-act=continue]'); await sleep(60); assert.equal((await st())[2], null, 'no dive with reduced motion');
+  await b.down('Enter'); await b.up('Enter'); await sleep(80); assert.equal((await st())[1], true); await b.down('Space'); await b.up('Space'); assert.equal((await st())[1],true,'Space cannot skip the dive'); await b.waitFor('!FL.opening.diving','landing',400); assert.equal(await b.js('FL.sim.zones[2].claimed&&!FL.keys.size'), true); await sleep(900); assert.equal((await st())[0], false);
+  await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await press('#corner [data-act=menu]'); await sleep(200); await press('[data-act=continue]'); await sleep(60); assert.equal((await st())[1],true,'locked even with reduced motion'); await b.waitFor('!FL.opening.shown','reduced motion',400);
   assert.deepEqual(b.errors, []); console.log('opening ok'); await b.close();
 }
-// The truck drives in and hands over, any key cuts it short, a wrecked rig walks out of the station, and red eyes stay inside the light.
+// The truck drives in and hands over, held input survives, a wrecked rig walks out of the station, and red eyes stay inside the light.
 async function arrive() {
-  const b = await open(url), enter = () => b.js('FL.sim.player.enter&&FL.sim.player.enter.t'), key = async k => { await b.down(k); await b.up(k); }, hud = () => b.js(`getComputedStyle(document.getElementById('left')).display!=='none'`), start = async () => { await b.js(`document.querySelector('[data-act=scenario]').click()`); await sleep(200); await key('KeyZ'); await sleep(120); };
+  const b = await open(url), enter = () => b.js('FL.sim.player.enter&&FL.sim.player.enter.t'), key = async k => { await b.down(k); await b.up(k); }, hud = () => b.js(`getComputedStyle(document.getElementById('left')).display!=='none'`), start = async () => { await b.js(`document.querySelector('[data-act=scenario]').click()`); await sleep(200); await key('KeyZ'); assert.ok(await b.js('FL.opening.diving')); await b.waitFor('!FL.modal && FL.sim.player.enter?.t>0','ride',500); };
   const until = async (t, n) => { for (let i = 0; i < 400; i++) { assert.deepEqual(b.errors,[]); const e = await enter(); if (e === null || e >= t) break; await sleep(12); } if (n) await b.shot(join(out, n)); };
   await sleep(700); await start(); assert.ok(await enter() >= 0); assert.equal(await hud(), false, 'no panels during the ride');
   // Runs the ride up to second t and holds it there, so that slow screenshots do not shift the moments that are checked.
@@ -180,7 +190,8 @@ async function arrive() {
   await hold(9, '40a-cab-closes.png'); assert.equal(await enter(), null); assert.ok(await b.js('!!FL.sim.torch()')); assert.ok(await opacity('right') < 0.9, 'panels come up after the handover'); assert.notEqual(await cursor(), 'none');
   await b.js('FL.speed=1'); await sleep(1700); assert.equal(await hud(), true); assert.equal(await opacity('left'), 1); assert.ok(await b.js('FL.cam.z') < 1.3, 'the camera is back'); await b.shot(join(out, '41-handover.png'));
   await b.js('FL.sim.player.dead=.05'); for (let i = 0; i < 40 && await enter() === null; i++) await sleep(10); await until(0.75, '42-station-door.png'); await sleep(900); assert.equal(await enter(), null);
-  await b.js(`document.querySelector('#corner [data-act=menu]').click()`); await sleep(300); await start(); assert.ok(await enter() > 0); await key('KeyD'); await sleep(60); assert.equal(await enter(), null, 'any key skips'); assert.ok(await b.js('!!FL.sim.truckFan()'));
+  await b.js(`document.querySelector('#corner [data-act=menu]').click()`); await sleep(300); await start(); assert.ok(await enter() > 0); await b.down('KeyD'); await sleep(60); assert.notEqual(await enter(), null, 'movement cannot skip');
+  await b.waitFor('!FL.sim.player.enter && FL.sim.in.mx===1','movement after arrival',650); await b.up('KeyD');
   // A machine at the very edge of the beam: its glow must not colour the dark beside it.
   await b.js(`(()=>{const s=FL.sim;s.cheat.noWaves=s.cheat.freeze=s.cheat.god=s.cheat.air=true;s.enemies=[];s.rock.fill(0);Object.assign(s.player,{x:60,y:50})})()`); await sleep(1700); await b.mouse('mouseMoved', 1300, 465); await sleep(500);
   const red = () => b.js(`(()=>{const s=FL.sim,c=document.getElementById('game'),g=c.getContext('2d'),k=c.width/c.clientWidth,S=32*FL.cam.z,A=s.player.ang;let m=0;for(let d=4;d<8;d+=.1)for(let o=26;o<38;o+=.5){const a=A+o*Math.PI/180,x=(s.player.x+Math.cos(a)*d-FL.cam.x)*S+c.clientWidth/2,y=(s.player.y+Math.sin(a)*d-FL.cam.y)*S+c.clientHeight/2,q=g.getImageData(x*k,y*k,1,1).data;m=Math.max(m,q[0]-q[2])}return m})()`), before = await red();
@@ -262,9 +273,9 @@ async function checkTargets(b, shot) {
   assert.ok(Object.values(colors).every(n=>n>15),'missing overlay pixels: '+JSON.stringify(colors));
 }
 
-async function v043() {
-  const b = await open(pathToFileURL(join(root,'output','First-Shift-v0.4.3-admin.html')).href);
-  const shot = name => b.shot(join(out,'v043-'+name+'.png'));
+async function v044() {
+  const b = await open(pathToFileURL(join(root,'output','First-Shift-v0.4.4-admin.html')).href);
+  const shot = name => b.shot(join(out,'v044-'+name+'.png'));
   const resize = async (width,height) => {
     await b.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await sleep(450);
@@ -339,6 +350,8 @@ async function v043() {
       if(typeof id==='number') {
         await b.waitFor('FL.sim.zones['+id+'].claimed','thaw '+id);
         await sleep(1200);
+      } else if (id==='film') {
+        await b.waitFor('document.querySelector("#endingTrailer")?.currentTime>0 && !skipFilm.hidden','F2 trailer');
       } else if (id==='report') {
         await b.waitFor('!document.querySelector("#handoff").hidden','docket');
         for(const [w,h] of sizes){await resize(w,h); await shot('report-'+w);}
@@ -351,13 +364,28 @@ async function v043() {
       else await b.press('Escape');
       assert.ok(await b.js('FL.sim===original && FL.paused && !FL.modal && !FL.sim.won && backup===localStorage.getItem("first-shift-admin-v043")'),'restore '+id);
     }
+    await b.press('F2');
+    await b.press('KeyH');
+    await act('quality','native');
+    assert.equal(await b.js('FL.quality.pixels===Infinity && FL.quality.mode==="native"'),true);
+    await act('quality','auto');
+    await b.press('Escape');
+    await b.js(`FL.paused=true;const world44=FL.sim;world44.cheat.god=false;world44.claim(1);world44.updZones(6);
+      Object.assign(world44.player,{x:74,y:6});Object.assign(FL.cam,{x:74,y:6,z:1.4});
+      world44.hurtBuilding(world44.hq(),15);
+      world44.spawnEnemy('runner',75,6,'wave');
+      world44.spawnEnemy('brute',77,8,'wave');true`);
+    await sleep(800); await shot('alert');
+    assert.ok(await b.js('document.getElementById("attack").textContent.includes("维修站受袭") && !document.getElementById("attack").textContent.includes("100%") && document.getElementById("attack").getBoundingClientRect().bottom<=document.getElementById("toast").getBoundingClientRect().top'));
+    assert.ok(await b.js('document.getElementById("eco").textContent.includes("拆除机库")'));
+    await b.js('world44.hitNest(1,300)');await sleep(400);await shot('ruin');
     if (integrated) await checkTargets(b,shot);
     assert.deepEqual(b.errors,[]);
-    console.log('v043 ok');
+    console.log('v044 ok');
   } catch(e) {console.error(b.errors);throw e;} finally {await b.close();}
 }
-const parts = { opening, arrive, dark, lamp, loop, guided, works, crew, tools, stills, v043 }, only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const parts = { opening, arrive, dark, lamp, loop, guided, works, crew, tools, stills, v044 }, only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 // A failed check ends with code 1. Any other end with a part still open means that Node ran out of work during an await.
 let part = ''; process.on('exit', code => { if (part && code !== 1) console.error(`"${part}" was cut off: the browser went away while the check was waiting for it. No check failed up to there.`); });
-for (const k of process.argv.includes('--play') ? ['loop'] : process.argv.includes('--works') ? ['works'] : only.length ? only : Object.keys(parts).filter(k=>k!=='v043')) { part = k; await parts[k](); part = ''; } // one after the other: input timing should not be disturbed
+for (const k of process.argv.includes('--play') ? ['loop'] : process.argv.includes('--works') ? ['works'] : only.length ? only : Object.keys(parts).filter(k=>k!=='v044')) { part = k; await parts[k](); part = ''; } // one after the other: input timing should not be disturbed
 console.log('ok');

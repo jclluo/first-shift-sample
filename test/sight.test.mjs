@@ -41,7 +41,7 @@ test('the first strike out of the dark is wound up, later ones are not', () => {
 });
 
 test('raids are not announced and keep no fixed rhythm', () => {
-  const s = new Sim(3), next = []; for (let i = 0; i < 6; i++) { const n = s.evN; s.fireWave(); assert.equal(s.evN, n, 'no message'); next.push(Math.round(s.wave.next)); } assert.ok(new Set(next).size > 3); assert.ok(next.every(n => n >= 90 && n <= 150)); assert.ok(s.cues.some(c => c[0] === 'shutter'));
+  const s = new Sim(3), next = []; for (let i = 0; i < 6; i++) { const n = s.evN; s.fireWave(); assert.equal(s.evN, n, 'no message'); next.push(Math.round(s.wave.next)); } assert.ok(new Set(next).size > 3); assert.ok(next.every(n => n >= 99 && n <= 165)); assert.ok(s.cues.some(c => c[0] === 'shutter'));
   s.player.x = 55; s.player.y = 18; const n = s.evN; s.addAlert(1000); assert.equal(s.evN, n, 'nor the noise one makes'); assert.ok(s.enemies.some(e => e.mode === 'hunt'));
   // Nothing the interface reads may bring the old panels back.
   const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); for (const w of ['W.next', 'plan.units', 'p.alert', "'enemyNear'", 'drawFog', '波来袭']) assert.ok(!ui.includes(w), w);

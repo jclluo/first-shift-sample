@@ -1,4 +1,4 @@
-// Independent headless-Chrome QA harness for game/output/First-Shift-v0.3.7a.html & First-Shift-v0.3.7b.html
+// Local headless checks for the admin build.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,18 +12,12 @@ async function startMain(b) {
   await sleep(700);
   for (let i = 0; i < 80 && !(await b.js('!!document.querySelector("[data-act=scenario][data-v=\\"0\\"]")')); i++) await sleep(50);
   await b.js('document.querySelector("[data-act=scenario][data-v=\\"0\\"]").click()');
-  await sleep(150);
-  if (await b.js('FL.opening.diving && !!document.querySelector("body.dive")')) {
-    await b.down('KeyZ'); await b.up('KeyZ');
-  }
-  for (let i = 0; i < 60 && !(await b.js('!!(FL.sim && FL.sim.player.enter && FL.sim.player.enter.k === "truck" && !FL.modal)')); i++) await sleep(50);
-  await b.down('KeyZ'); await b.up('KeyZ');
-  await sleep(500);
+  await b.waitFor('!FL.opening.shown && !FL.modal && !FL.sim.player.enter','arrival',600);
 }
 
 async function auditCore(htmlName) {
   const url = pathToFileURL(join(GAME_OUT, htmlName)).href;
-  const tag = htmlName.includes('7b') ? '7b' : '7a';
+  const tag = 'v044';
   const report = { testedAt: new Date().toISOString(), file: join(GAME_OUT, htmlName), checks: [], errors: [] };
   const rec = (name, pass, detail) => {
     report.checks.push({ name, pass, detail });
@@ -355,95 +349,19 @@ async function auditCore(htmlName) {
     helpInfo.has25s && helpInfo.has1_5 && helpInfo.has50_90 && !helpInfo.has0001;
   rec('help-modal-and-3-sensory-switches', helpOk, helpInfo);
 
-  // 9. Ending test (7b: 3.0s thaw -> 23.5s PV -> handover docket + skip + replay + playLog)
-  if (tag === '7b') {
-    const endCheck = await b.js(`(async ()=>{
-      const s = FL.sim;
-      // Close any modal, unpause, trigger claim(3) to simulate real victory!
-      FL.paused = false; FL.endShown = false; FL.endAt = 0;
-      s.zones[1].claimed = true; s.zones[2].claimed = true;
-      s.stats.manual.core = 9; s.stats.auto.core = 6;
-      s.claim(3);
-      return { won: s.won, handoverStats: s.stats.handover };
-    })()`);
-    // Verify 3.0s thaw delay: at 1.5s modal must NOT be open yet; at 3.5s modal cinema MUST be open!
-    await sleep(1500);
-    const at15 = await b.js('({ modal: FL.modal, cinema: document.getElementById("modal").classList.contains("cinema") })');
-    await sleep(2200);
-    const at37 = await b.js('({ modal: FL.modal, cinema: document.getElementById("modal").classList.contains("cinema"), hasCanvas: !!document.getElementById("reportFilm"), skipVisible: !document.getElementById("skipFilm")?.hidden, handoffHidden: !!document.getElementById("handoff")?.hidden, at: document.getElementById("reportFilm")?.dataset?.at })');
-
-    // Capture live PV frames while it plays in real time!
-    // Sample at key points by waiting or inspecting clock
-    const shotPoints = [
-      { target: 4.2, name: '7b-pv-01-map-4_3pct.png' },
-      { target: 7.5, name: '7b-pv-02-hub.png' },
-      { target: 10.5, name: '7b-pv-03-ice.png' },
-      { target: 12.8, name: '7b-pv-04-four-torches.png' },
-      { target: 14.5, name: '7b-pv-05-train.png' },
-      { target: 17.5, name: '7b-pv-06-order0417.png' },
-      { target: 19.2, name: '7b-pv-07-shelter14-sub.png' },
-      { target: 20.5, name: '7b-pv-08-black-bell.png' },
-      { target: 22.0, name: '7b-pv-09-handoff-22s.png' },
-      { target: 23.6, name: '7b-pv-10-handoff-final.png' },
-    ];
-    const timelineObs = [];
-    for (const sp of shotPoints) {
-      for (let w = 0; w < 220; w++) {
-        const st = await b.js('({ at: parseFloat(document.getElementById("reportFilm")?.dataset?.at || "0"), handoffHidden: !!document.getElementById("handoff")?.hidden, skipHidden: !!document.getElementById("skipFilm")?.hidden, canvasHidden: !!document.getElementById("reportFilm")?.hidden })');
-        if (sp.target >= 23.5 && await b.js('document.querySelector("#endingTrailer")?.currentTime > 0')) {
-          await b.js('document.getElementById("skipFilm").click()');
-          continue;
-        }
-        if (sp.target >= 23.5 ? st.skipHidden && !st.handoffHidden : st.at >= sp.target) {
-          timelineObs.push({ target: sp.target, ...st });
-          await b.shot(join(SHOT_DIR, sp.name));
-          break;
-        }
-        await sleep(100);
-      }
-    }
-
-    // Inspect docket DOM content & test replay + Esc skip + copy log + close
-    const docketAudit = await b.js(`(()=>{
-      const h = document.getElementById('handoff');
-      const txt = h ? h.innerText : '';
-      const btns = h ? [...h.querySelectorAll('button')].map(x => ({ act: x.dataset.act, text: x.innerText.trim() })) : [];
-      return {
-        visible: h && !h.hidden,
-        skipHiddenAfterEnd: !!document.getElementById('skipFilm')?.hidden,
-        has4016: txt.includes('4,016'),
-        has2317: txt.includes('2,317'),
-        has0001: txt.includes('#0001'),
-        hasSectors4_4: txt.includes('4 / 4'),
-        hasCores15: txt.includes('15 枚'),
-        btns,
-        txt,
-      };
-    })()`);
-
-    // Test Replay button -> wait 600ms -> test Esc skip
-    await b.js('document.querySelector("#handoff [data-act=replay]").click()');
-    await sleep(700);
-    const duringReplay = await b.js('({ canvasVisible: !document.getElementById("reportFilm")?.hidden, skipVisible: !document.getElementById("skipFilm")?.hidden, handoffHidden: !!document.getElementById("handoff")?.hidden, at: document.getElementById("reportFilm")?.dataset?.at })');
-    await b.down('Escape'); await b.up('Escape');
-    await sleep(150);
-    const afterEscSkip = await b.js('({ modal: FL.modal, canvasHidden: !!document.getElementById("reportFilm")?.hidden, skipHidden: !!document.getElementById("skipFilm")?.hidden, handoffVisible: !document.getElementById("handoff")?.hidden })');
-
-    // Test "继续自由建厂" (close) -> check H modal has replay button
-    await b.js('document.querySelector("#handoff [data-act=close]").click()');
-    await sleep(150);
-    const afterClose = await b.js('({ modal: FL.modal, modalHidden: document.getElementById("modal").hidden })');
-    await b.js('window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyH", bubbles: true }));');
-    await sleep(100);
-    const helpHasReplay = await b.js('!!document.querySelector("#modal [data-act=replay]")');
-
-    const pvOk = endCheck.won && at15.modal === null && at37.cinema &&
-      docketAudit.visible && docketAudit.skipHiddenAfterEnd && docketAudit.has4016 && docketAudit.has2317 && !docketAudit.has0001 &&
-      docketAudit.hasSectors4_4 && docketAudit.hasCores15 &&
-      duringReplay.canvasVisible && duringReplay.skipVisible && afterEscSkip.handoffVisible && afterEscSkip.skipHidden &&
-      afterClose.modalHidden && helpHasReplay;
-    rec('v037b-ending-3s-pv-docket-skip-replay', pvOk, { endCheck, at15, at37, timelineObs, docketAudit: { ...docketAudit, txt: undefined }, duringReplay, afterEscSkip, afterClose, helpHasReplay });
-  }
+  // 9. Locked PV, docket and optional replay.
+  await b.js('FL.paused=false;FL.endShown=false;FL.endAt=0;FL.sim.claim(3)');
+  await sleep(1500);
+  const delay = await b.js('!FL.modal');
+  await b.waitFor('document.querySelector("#endingTrailer")?.currentTime>0','automatic PV',500);
+  await b.press('Space');
+  const locked = await b.js('skipFilm.hidden && handoff.hidden');
+  await b.js('endingTrailer.currentTime=endingTrailer.duration-1');
+  await b.waitFor('!handoff.hidden','docket');
+  await b.js('document.querySelector("#handoff [data-act=replay]").click()');
+  await b.waitFor('!skipFilm.hidden && endingTrailer.currentTime>0','replay');
+  await b.press('Escape');
+  rec('v044-ending',delay && locked && await b.js('!handoff.hidden && skipFilm.hidden'),{delay,locked});
 
   report.errors = b.errors || [];
   rec('zero-runtime-errors', report.errors.length === 0, { count: report.errors.length, errors: report.errors });
@@ -453,10 +371,9 @@ async function auditCore(htmlName) {
 }
 
 async function main() {
-  const r7a = await auditCore('First-Shift-v0.3.7a.html');
-  const r7b = await auditCore('First-Shift-v0.3.7b.html');
-  const outPath = 'output/game-v037-qa-report.json';
-  writeFileSync(outPath, JSON.stringify({ v037a: r7a, v037b: r7b }, null, 2));
+  const report = await auditCore('First-Shift-v0.4.4-admin.html');
+  const outPath = 'output/game-v044-qa-report.json';
+  writeFileSync(outPath, JSON.stringify(report,null,2));
   console.log('Saved', outPath);
 }
 

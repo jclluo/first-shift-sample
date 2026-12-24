@@ -1,4 +1,4 @@
-// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.3.html).
+// End-to-end browser smoke test for the release build (output/First-Shift-v0.4.4.html).
 // Does not rely on window.FL or ?state= because both are stripped in --release.
 import assert from 'node:assert/strict';
 import { open, sleep } from './browser.mjs';
@@ -9,7 +9,7 @@ import { Sim } from '../src/sim.js';
 import { TUNE_DEF } from '../src/data.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const htmlPath = join(root, 'output', 'First-Shift-v0.4.3.html');
+const htmlPath = join(root, 'output', 'First-Shift-v0.4.4.html');
 
 assert.ok(existsSync(htmlPath), 'Missing release build: run `node build.mjs --release` first');
 const html = readFileSync(htmlPath, 'utf8');
@@ -32,7 +32,7 @@ try {
   await b.press('Backquote'); await b.press('F2'); await sleep(100);
   assert.equal(await b.js('document.getElementById("dbg").hidden && document.getElementById("dbg").innerHTML === ""'), true, 'debug menu must stay hidden and empty');
 
-  // 4. Enter quick play -> check dive cursor:none -> skip dive -> verify Shift+0..3 do not switch yard state
+  // 4. Enter quick play -> check dive cursor:none -> wait for dive -> verify Shift+0..3 do not switch yard state
   await b.js('document.querySelector("[data-act=begin]").click()');
   await b.waitFor('document.body.classList.contains("dive") || document.getElementById("modal").hidden', 'dive start');
   if (await b.js('document.body.classList.contains("dive")')) {
@@ -88,7 +88,7 @@ try {
   for (const k in TUNE_DEF) assert.equal(cleaned.tune[k], TUNE_DEF[k][0], `tune.${k} must reset to default on release load`);
   assert.ok(cleaned.players[0].air <= TUNE_DEF.filterTank[0] + 1e-6, 'player air clamped to default tank');
 
-  // 7. Start main shift -> verify cursor hidden during ride -> skip into active gameplay
+  // 7. Start main shift -> verify cursor hidden during ride -> wait for control
   await b.js('document.querySelector("[data-act=scenario][data-v=\\"0\\"]").click()');
   await b.waitFor('document.body.classList.contains("dive") || document.body.classList.contains("ride")', 'main shift start');
   if (await b.js('document.body.classList.contains("dive")')) await b.press('KeyZ');
@@ -96,7 +96,8 @@ try {
   if (await b.js('document.body.classList.contains("ride") || document.body.classList.contains("disembark")')) {
     assert.equal(await b.js('getComputedStyle(document.getElementById("game")).cursor'), 'none', 'cursor hidden during ride/disembark');
     await b.press('KeyZ');
-    await b.waitFor('!document.body.classList.contains("ride") && !document.body.classList.contains("disembark")', 'ride skipped');
+    assert.ok(await b.js('document.body.classList.contains("ride")'), 'key cannot skip truck');
+    await b.waitFor('!document.body.classList.contains("ride") && !document.body.classList.contains("disembark")', 'ride finished',600);
   }
   await sleep(200);
   assert.deepEqual(b.errors, [], 'zero runtime errors in release smoke test');

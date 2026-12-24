@@ -21,7 +21,7 @@ export function layRoute(sim, x0, y0, x1, y1, type = 'belt', order) {
 }
 
 function homeFactory(s) {
-  const B = (t, x, y, o) => { const w = s.cmdBuild(t, x, y, 0, o); if (w) throw new Error(t + ' @' + x + ',' + y + ': ' + w); };
+  const B = (t, x, y, o) => { const w = s.cmdBuild(t, x, y, t==='unloader' ? s.outlet(x,y) : 0, o); if (w) throw new Error(t + ' @' + x + ',' + y + ': ' + w); };
   lay(s, [[12, 35], [14, 35]]);
   // copper
   B('miner', 8, 44); B('miner', 11, 44); B('smelter', 10, 41); lay(s, [[10, 45], [10, 42]]); lay(s, [[12, 41], [15, 41], [15, 36]]);

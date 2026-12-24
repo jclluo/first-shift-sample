@@ -18,7 +18,7 @@ if (!existsSync(copyPath) || readFileSync(copyPath, 'utf8') !== copySrc) writeFi
 // Each module becomes a function scope so that private names never collide.
 const mods = ['flags', 'copy', 'data', 'paint', 'gfx', 'ground', 'crew', 'sight', 'helper', 'entry', 'sim', 'scenario', 'guide', 'unlock', 'audio', 'tracks', 'music', 'debug', 'dark', 'stage', 'juice', 'opening', 'handover', 'placement', 'ui'];
 // Every sprite and picture is inlined so the output stays a single file.
-const inline = (folder, ext, kind = 'image') => { const dir = join(root, 'assets', folder), o = {}; if (existsSync(dir)) for (const f of readdirSync(dir).filter(f => f.endsWith('.' + ext)).sort()) o[f.slice(0, -ext.length - 1)] = `data:${kind}/${kind === 'audio' && ext === 'mp3' ? 'mpeg' : ext};base64,` + readFileSync(join(dir, f)).toString('base64'); return o; };
+const inline = (folder, ext, kind = 'image') => { const dir = join(root, 'assets', folder), o = {}; if (existsSync(dir)) for (const f of readdirSync(dir).filter(f => f.endsWith('.' + ext) && !/^(pv_.*\.webp|handover\.ogg)$/.test(f)).sort()) o[f.slice(0, -ext.length - 1)] = `data:${kind}/${kind === 'audio' && ext === 'mp3' ? 'mpeg' : ext};base64,` + readFileSync(join(dir, f)).toString('base64'); return o; };
 // Recorded or rendered sounds, by file name: assets/sounds/shot_1.ogg becomes SOUNDS.shot_1.
 const sounds = Object.assign({}, ...['ogg', 'mp3', 'wav'].map(ext => inline('sounds', ext, 'audio')));
 let js = '(()=>{"use strict";const __m={};\n__m.sprites={FILES:' + JSON.stringify({ ...inline('sprites', 'png'), ...inline('sprites', 'webp') }) + ',PICTURES:' + JSON.stringify(inline('pictures', 'webp')) + '};\n__m.sounds={SOUNDS:' + JSON.stringify(sounds) + '};\n';
@@ -46,19 +46,21 @@ if (js.includes('</script')) throw new Error('Script contains a closing tag');
 const html = read('template.html').replace('/*__CSS__*/', () => read('style.css')).replace('/*__JS__*/', () => js);
 if (admin) {
   mkdirSync(join(root, 'output'), {recursive:true});
-  const file = 'First-Shift-v0.4.3-admin.html';
+  const file = 'First-Shift-v0.4.4-admin.html';
   writeFileSync(join(root, 'output', file), html.replace('</title>', ' · 本地管理员</title>'));
   console.log('output/' + file);
 } else if (release && !pages) {
   mkdirSync(join(root, 'output'), { recursive: true });
-  writeFileSync(join(root, 'output', 'First-Shift-v0.4.3.html'), html);
-  console.log(`output/First-Shift-v0.4.3.html (release) ${(html.length / 1024).toFixed(0)} KB`);
+  writeFileSync(join(root, 'output', 'First-Shift-v0.4.4.html'), html);
+  console.log(`output/First-Shift-v0.4.4.html (release) ${(html.length / 1024).toFixed(0)} KB`);
 } else {
   mkdirSync(join(root, 'dist'), { recursive: true });
   writeFileSync(join(root, 'dist', 'index.html'), html);
   console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB`);
 }
-const trailer = join(root, 'assets', 'video/first-shift-pv.mp4');
-const destination = join(root, admin || (release && !pages) ? 'output' : 'dist', 'first-shift-pv.mp4');
-if (existsSync(trailer)) copyFileSync(trailer, destination);
-else console.warn('Ending trailer missing. The game can still show the handover docket.');
+for (const asset of ['video/first-shift-pv.mp4','video/first-shift-pv-h264.mp4']) {
+  const trailer = join(root, 'assets', asset);
+  const destination = join(root, admin || (release && !pages) ? 'output' : 'dist', asset.slice(6));
+  if (!existsSync(trailer)) throw Error('Missing ending asset ' + asset);
+  if (!existsSync(destination) || !readFileSync(trailer).equals(readFileSync(destination))) copyFileSync(trailer, destination);
+}

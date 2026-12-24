@@ -42,9 +42,13 @@ export const sightMethods = {
   core(f=this.torch()){return f?{...f,half:f.half*.64,r:f.r*.70,lamp:false}:null},
   muzzle(p=this.player){return this.t-p.burstAt<.08?{x:p.bx,y:p.by,r:4.5,a:0,half:Math.PI}:null},
   // A fleeting hint cannot grant automatic targeting, hover details or permanent map knowledge.
+  relayLight(x,y) {
+    const b = this._bub;
+    return !!b && Math.hypot(x-b.x,y-b.y) <= b.r;
+  },
   grade(e) {
     const {x,y}=e;
-    if(this.cheat.reveal||this.litZone(this.zoneOf(x,y)))return 2;
+    if(this.cheat.reveal||this.relayLight(x,y)||this.litZone(this.zoneOf(x,y)))return 2;
     let faint=0;
     for(const p of this.players){
       const f=this.torch(p);
@@ -95,7 +99,7 @@ export const sightMethods = {
     return p.dead > 0 || this.inside(p) || !(this.tune.footGlow>0) ? null : { x:p.x,y:p.y,a:0,half:Math.PI,r:this.tune.footGlow, near:true };
   },
   canSee(x, y, r = 0, close = true) {
-    if (this.cheat.reveal || this.litZone(this.zoneOf(x, y))) return true;
+    if (this.cheat.reveal || this.relayLight(x,y) || this.litZone(this.zoneOf(x, y))) return true;
     for (const p of this.players) { const t = this.torch(p); if (this.inFan(t,x,y,r) || close && this.inFan(this.closeFan(p),x,y)) return true; }
     const h = this.helperFan(), q = this.truckFan(); if (h && this.inFan(h, x, y, r) || q && this.inFan(q, x, y, r)) return true;
     for (const f of this.turretFans()) if (this.inFan(f, x, y, r)) return true;
@@ -120,6 +124,7 @@ export const sightMethods = {
     if ((this._learn = (this._learn || 0) - dt) > 0) return; this._learn = 0.1;
     let key = ''; for (let z = 0; z < 4; z++) key += this.litZone(z) ? 1 : 0;
     if (key !== this._litKey) { this._litKey = key; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (key[this.zoneOf(x, y)] === '1') this.known[y * MAP_W + x] = 1; }
+    if (this._bub) this.learnDisc(this._bub.x,this._bub.y,this._bub.r);
     for (const p of this.players) { const t = this.torch(p); const near=this.closeFan(p); if(near)this.learnFan(near);if(t)this.learnFan(t); }
     const h = this.helperFan(), q = this.truckFan(); if (h) this.learnFan(h); if (q) { this.learnFan(q); this.learnDisc(this.truckX() + 3, 36, 2.8); this.learnDisc(1.5,35.5,4); }
     for (const f of this.turretFans()) { const k = f.a + ',' + f.half + ',' + f.r, q = this._learnt || (this._learnt = {}); if (q[f.id] !== k) { q[f.id] = k; this.learnFan(f); } }

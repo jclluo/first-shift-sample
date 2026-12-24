@@ -1,4 +1,4 @@
-import { startFilm, startTrailer, docket } from './handover.js';
+import { preloadTrailer, trailerElement, startTrailer, docket } from './handover.js';
 // Rendering, input and HUD. Reads Sim state, writes only through Sim input / cmd* methods.
 import { DEV, ADMIN } from './flags.js';
 import { cargoOffset, hudRatio, dragPath, targetLinks } from './placement.js';
@@ -20,7 +20,7 @@ import { music, tune } from './music.js';
 import { Debug } from './debug.js';
 import { Stage } from './stage.js';
 import { juice, clearJuice, sparks, wreck, scar, flare, wave, shake, punch, hold, boom, stepJuice, jolt, drawScars, drawBits, drawSparks, sow, drawPlant } from './juice.js';
-import { opening, loadOpening, showOpening, diveIn, skipDive, drawOpening, skipHint, arrivalLamps, arrivalGlints, GATE_LAMP } from './opening.js';
+import { opening, loadOpening, showOpening, diveIn, drawOpening, arrivalLamps, arrivalGlints, GATE_LAMP } from './opening.js';
 
 const T = 32, SAVE_KEY = ADMIN ? 'first-shift-admin-v043' : 'first-shift-save-v037-study', AID_KEY = 'first-shift-sound-aid-v037-study', SQUAD_KEY = 'first-shift-squad-v037-study';
 const $ = id => document.getElementById(id);
@@ -28,15 +28,37 @@ const cv = $('game'), main = cv.getContext('2d'), mini = $('mini'), mctx = mini.
 let ctx = main, dev = 1; // the canvas being painted on, and its pixels per CSS pixel
 let ground = null, dark = null;
 // Picture quality: pixels of the lit picture and the share of them the light is worked out for. "auto" starts high and steps down when frames come late.
-const GRADES = { high: { pixels: 3.8e6, light: 0.5 }, mid: { pixels: 2.1e6, light: 0.4 }, low: { pixels: 1.15e6, light: 0.34 } }, GRADE_NAMES = { auto: '自动', high: '高', mid: '中', low: '低' };
+const GRADES = { native: { pixels: Infinity, light: 0.5 }, high: { pixels: 3.8e6, light: 0.5 }, mid: { pixels: 2.1e6, light: 0.4 }, low: { pixels: 1.55e6, light: 0.34 } }, GRADE_NAMES = { auto: '自动', native: '原生', high: '高', mid: '中', low: '低' };
 const quality = { mode: 'auto', now: 'high', ...GRADES.high, t: -3, n: 0 };
-function setQuality(mode) { quality.mode = GRADE_NAMES[mode] ? mode : 'auto'; grade(quality.mode === 'auto' ? 'high' : quality.mode); }
-function grade(k) { Object.assign(quality, GRADES[k], { now: k, t: -3, n: 0 }); }
+function setQuality(mode) { quality.mode = GRADE_NAMES[mode] ? mode : 'auto'; Object.assign(quality,{probe:null,limited:false,retry:3,raised:false}); grade(quality.mode === 'auto' ? 'high' : quality.mode); }
+function grade(k) { Object.assign(quality, GRADES[k], { now: k, t: -3, n: 0, slow: 0, fast: 0 }); }
 try { setQuality(localStorage.getItem('fs40-quality')); } catch {}
 function pace(rdt) {
-  if (quality.mode !== 'auto' || quality.now === 'low' || document.hidden || app.modal) return;
-  quality.t += rdt; if (quality.t > 0) quality.n++; if (quality.t < 4) return;
-  if (quality.n / quality.t < 47) grade(quality.now === 'high' ? 'mid' : 'low'); else { quality.t = 0; quality.n = 0; }
+  if (quality.mode !== 'auto' || document.hidden || app.modal || app.paused || riding()) return;
+  quality.t += rdt;
+  if (quality.t > 0) quality.n++;
+  if (quality.t < 4) return;
+  const fps = quality.n / quality.t;
+  quality.t = quality.n = 0;
+  quality.slow = fps < 42 ? (quality.slow || 0) + 1 : 0;
+  quality.fast = fps > 55 ? (quality.fast || 0) + 1 : 0;
+  // A frame cap or a CPU bottleneck won't respond to rendering fewer pixels.
+  if (quality.probe) {
+    const {before, from} = quality.probe;
+    quality.probe = null;
+    if (fps < before*1.15) { grade(from); quality.limited=true; return; }
+  }
+  if (fps>50) quality.limited=false;
+  if (quality.slow>=2 && quality.now!=='low' && !quality.limited) {
+    if (quality.raised) quality.retry=Math.min(60,quality.retry*2);
+    quality.raised=false;
+    quality.probe={before:fps,from:quality.now};
+    grade(quality.now==='high'?'mid':'low');
+  } else if (quality.fast>=quality.retry && quality.now!=='high') {
+    quality.raised=true; grade(quality.now==='low'?'mid':'high');
+  } else if (quality.fast>=6 && quality.now==='high') {
+    quality.retry=3; quality.raised=false;
+  }
 }
 // Optical evidence is transient. Nothing in this layer enters the explored map or the targeting logic.
 const hints=new WeakMap(), inks=new Map();
@@ -131,7 +153,7 @@ function newGround(s) {
   ground = new Ground({ rock: s.rock, ore: s.ore, zone: zoneAt, pads: s.Z.map(z => z.pad), rects: s.Z.map(z => z.rect[0]), rails: (s.Y || SCENERY).rails, lines: (grid = [...(s.Y ? [s.Y.conduit] : SCENERY.brass).map(p => ({ kind: 'brass', p })), ...PIPES.teal.map(p => ({ kind: 'teal', p })), ...PIPES.core.map(p => ({ kind: 'core', p }))]), beds: PIPES.beds, well: PIPES.well, yard: s.Y && s.Y.view, gate: s.Y && GATES[0] }); ground.update(s, 1, true);
 }
 function setSim(s) {
-  app.zoneMode = null; app.musicRequest = null; app._pv = null; clearJuice(); app.claimAt = -99; app.down = false; app.downOf = null; leadAt[0] = leadAt[1] = 0; marks.length = 0; parts.length = 0; app.sim = s; app.sel = 0; app.tool = null; app.drag = null; app.seen = s.evN; app.toasts = []; app.endShown = s.won || s.lost; app.endAt = 0; app.pop = false; app.cat = '物流'; app.lastObj = s.obj; app.fresh = new Set(); app.moreRes = false; app.pick.clear(); app.box = null; app.swap = s.player.swapT;
+  app.zoneMode = null; app.musicRequest = null; app._pv = null; clearJuice(); app.claimAt = -99; app.down = false; app.downOf = null; leadAt[0] = leadAt[1] = 0; marks.length = 0; parts.length = 0; app.sim = s; app.sel = 0; app.tool = null; app.drag = null; app.seen = s.evN; app.toasts = []; app.endShown = (s.won && !s.stats.pendingFilm) || s.lost; app.endAt = 0; app.pop = false; app.cat = '物流'; app.lastObj = s.obj; app.fresh = new Set(); app.moreRes = false; app.pick.clear(); app.box = null; app.swap = s.player.swapT;
   app.cam.x = s.player.x + (s.Y ? 1.6 : 0); app.cam.y = s.player.y - 0.4; app.g = null; newGround(s); if (dbg) dbg.sync();
 }
 // The picture and the panels keep their proportions on larger screens: a 1600 x 900 window is the measure.
@@ -156,7 +178,7 @@ function fitView() {
   }
 }
 // Scenario 0 is the guided run from the first broken belt.
-export function startScenario(i, seed) { setSim(i === 0 ? makeGuided(seed, app.squad, !calm.matches) : makeScenario(i, seed, app.squad)); closeModal(); fitView(); app.rode = 0; app.landed = false; app.cam.z = cv.clientWidth < 1200 ? 1 : 1.25 * scale; if (riding()) { app.waitUntil=performance.now()+ARRIVAL.wait*1000; document.body.classList.add("ride"); app.zoom = app.cam.z; app.cam.z = Math.min(2 * scale, Math.max(1, cv.clientWidth / 800)); [app.cam.x, app.cam.y] = RIDE; opening.to = scr(...GATE_LAMP); } else if (i === 0) flash(COPY.light.dark); }
+export function startScenario(i, seed) { setSim(i === 0 ? makeGuided(seed, app.squad, true) : makeScenario(i, seed, app.squad)); closeModal(); fitView(); app.rode = 0; app.landed = false; app.cam.z = cv.clientWidth < 1200 ? 1 : 1.25 * scale; if (riding()) { app.sim.player.enter.still=calm.matches; app.waitUntil=performance.now()+ARRIVAL.wait*1000; document.body.classList.add("ride"); if (!calm.matches) { app.zoom = app.cam.z; app.cam.z = Math.min(2 * scale, Math.max(1, cv.clientWidth / 800)); } [app.cam.x, app.cam.y] = RIDE; opening.to = scr(...GATE_LAMP); } else if (i === 0) flash(COPY.light.dark); }
 // While the truck drives in, the camera stays on the scene; afterwards it glides back to the player.
 const RIDE = [9.6, 35.6], riding = () => { const e = app.sim && app.sim.player.enter; return !!e && e.k === 'truck'; };
 function endRide() { app.sim.skipEntry(); hush('truck'); }
@@ -209,7 +231,7 @@ function told(steps) {
 }
 function placeRow(steps) {
   const s = app.sim, t = app.tool, opt = t === 'assembler' ? { recipe: app.last.recipe } : t === 'unloader' ? { filter: app.last.filter } : t === 'sorter' ? { filter: app.last.filter } : null;
-  let n = 0, last = null; for (const q of steps) if (!q.why && !s.cmdPlan(t, q.x, q.y, app.dir, opt)) { n++; last = q; }
+  let n = 0, last = null; for (const q of steps) if (!q.why && !s.cmdPlan(t, q.x, q.y, t==='unloader' && !app.aimed ? s.outlet(q.x,q.y) : app.dir, opt)) { n++; last = q; }
   hudDirty = true;
   if (!n) { flash((steps.find(q => q.why) || { why: '材料不足' }).why, 'bad'); return; }
   told(steps); lesson(); if (opt) { app.sel = s.planAt(last.x, last.y).id; app.tool = null; }
@@ -318,7 +340,7 @@ function bindInput() {
   cv.addEventListener('wheel', e => { e.preventDefault(); if (riding()) return; app.zoom = 0; app.cam.z = Math.min(2 * scale, Math.max(0.28 * scale, app.cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }, { passive: false });
   // HUD buttons act on pointerdown because their markup may be refreshed between press and release.
   const act = e => { const el = e.target.closest && e.target.closest('[data-act]'); if (!el) return; e.preventDefault(); window.focus(); wake(); doAct(el.dataset.act, el.dataset.v, el.dataset.w); };
-  document.addEventListener('pointerdown', e => { if (opening.diving) { skipDive(); return; } if (riding() && !app.modal) { endRide(); return; } if (e.button === 0 && e.target !== cv) act(e); });
+  document.addEventListener('pointerdown', e => { if (opening.diving || (riding() && !app.modal)) return; if (e.button === 0 && e.target !== cv) act(e); });
   document.addEventListener('click', e => { if (e.detail === 0) act(e); });
   const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
   // e.code keeps shortcuts working while an IME is active.
@@ -329,15 +351,18 @@ function bindInput() {
       else if (riding()) endRide();
       return;
     }
-    if (!e.repeat && riding() && !app.modal) { e.preventDefault(); endRide(); app.keys.add(e.code); return; }
+    if (opening.diving || (riding() && !app.modal)) {
+      if (/^(Key[WASD]|Arrow.+|Shift.+|Space|Tab|Enter)$/.test(e.code)) e.preventDefault();
+      if (/^(Key[WASD]|Arrow.+|Shift.+)$/.test(e.code)) app.keys.add(e.code);
+      return;
+    }
     if (typing(e)) return;
     if (e.ctrlKey || e.metaKey) { if (app.modal || e.repeat || (e.code !== 'KeyC' && e.code !== 'KeyV')) return; e.preventDefault(); if (e.code === 'KeyC') copyPick(); else startPaste(); return; }
     const c = e.code; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'].includes(c) && !app.modal) e.preventDefault();
-    if(filmStop){if(c==='Escape'||c==='Space'){e.preventDefault();finishFilm()}return}
+    if(filmStop){if(c==='Escape'||c==='Space'){e.preventDefault();if(!lockedFilm)finishFilm()}return}
     if (e.repeat) return;
     app.sim.lastInput = app.sim.t; wake();
     if (DEV && (c === 'Backquote' || c === 'F2')) { e.preventDefault(); doAct('debug'); return; }
-    if (opening.diving) { e.preventDefault(); skipDive(); return; }
     if (app.modal) { if ((c === 'Escape' && app.modal !== 'start') || (c === 'KeyT' && app.modal === 'tech') || (c === 'KeyH' && app.modal === 'help') || app.modal === 'start' && c === 'Enter') { if (app.modal === 'start') doAct(hasSave() ? 'continue' : 'scenario', '0'); else closeModal(); } return; }
     if (c === 'KeyC' && app.drag?.anchors) {
       const d = app.drag, cell = toolCell(app.tool), prev = d.anchors.at(-1) || [d.x,d.y];
@@ -380,6 +405,7 @@ function bindInput() {
 // Q first puts away whatever is in hand; with nothing in hand it sends the escort lamp.
 function sendLamp() { const s = app.sim, [x, y] = mouseW(), why = s.cmdHelper(x, y); if (why) flash(why, 'info'); hudDirty = true; }
 function doAct(a, v, w) {
+  if (lockedFilm || opening.diving || (riding() && !app.modal && !dbg?.snapshot)) return;
   if (dbg?.snapshot) {
     if (a === 'skipFilm') dbg.restore();
     else if (a === 'replay') playFilm();
@@ -419,6 +445,11 @@ function doAct(a, v, w) {
     case 'aid': app.aid = !app.aid; try { localStorage.setItem(AID_KEY, app.aid ? '1' : '0'); } catch { /* storage may be blocked */ } openHelp(); break;
     case 'squad': if (w === 'new') { app.squad = +v; try { localStorage.setItem(SQUAD_KEY, v); } catch { /* storage may be blocked */ } $('squad').outerHTML = squadPick(true); } else { s.cmdSquad(+v); openHelp(); } break;
     case 'remove': { const b = s.buildings.get(app.sel); if (b) { if (!canWork()) flash('只有站在融雪区里才能拆除', 'bad'); else { const why = s.cmdTear(b.x, b.y); if (why) flash(why, 'bad'); else { cue('remove'); app.sel = 0; } } } break; }
+    case 'returnFlow': {
+      const b = s.buildings.get(app.sel);
+      if (b) b.returnOff = !b.returnOff;
+      break;
+    }
     case 'oc': { const why = s.cmdOverclock(app.sel); if (why) flash(why, 'bad'); break; }
     case 'tech': { const why = s.cmdTech(v); if (why) flash(why, 'bad'); openTech(); break; }
     case 'up': { const why = s.cmdUpgrade(v); if (why) flash(why, 'bad'); openTech(); break; }
@@ -426,8 +457,7 @@ function doAct(a, v, w) {
     case 'store': { const why = s.cmdStoreKit(v); if (why) flash(why, 'bad'); break; }
     case 'drop': s.cmdDrop(v); break;
     case 'haul': haul(v); break;
-    case 'replay': if(s.won) playFilm(); break;
-    case 'trailer': if(s.won && !filmStop) playTrailer(); break;
+    case 'replay': if(s.won && !s.stats.pendingFilm) playFilm(); break;
     case 'skipFilm': finishFilm(); break;
     case 'log': copyText(playLog()); break;
     // goods handled by hand on the selected belt or machine
@@ -480,6 +510,7 @@ function frame(ms) {
     if (n) app.view.ms += ((performance.now() - t0) / n - app.view.ms) * 0.1;
     if ((saveT += rdt) > 20) { saveT = 0; if (keeps(s) && !app.modal) save(); }
   }
+  if (s.zones[3].deploy && !dbg?.snapshot) preloadTrailer();
   for (const [n, x, y] of s.cues) { feel(n, x, y); hear(n, x, y); } s.cues.length = 0; if (!halt && !riding()) prowl(rdt * app.speed);
   const p = s.player, f = Math.min(1, rdt * 10); const ride = riding(), L = lead(ride, rdt), [cx, cy] = ride ? RIDE : [p.x + (s.Y ? 1.6 : 0) + L[0], p.y - 0.4 + L[1]], g = app.zoom && !ride ? Math.min(1, rdt * 3.2) : f; app.cam.x += (cx - app.cam.x) * g; app.cam.y += (cy - app.cam.y) * g; if (halt && Math.hypot(cx - app.cam.x, cy - app.cam.y) < 0.03) { app.cam.x = cx; app.cam.y = cy; }
   if (app.zoom && !ride) { if (!app.landed) { app.landed = true; if (app.sim.truck && app.sim.truck.lit) flash(COPY.light.truck); } app.cam.z += (app.zoom - app.cam.z) * g; if (Math.abs(app.cam.z - app.zoom) < 0.004) { app.cam.z = app.zoom; app.zoom = 0; app.landed = false; } }
@@ -551,6 +582,7 @@ function feel(name, x, y) {
 const CARRY = { Idle: 15, Move: 19, Wind: 17, Strike: 17, Rouse: 19 }, FOE = /^(?:runner|spitter|brute|boss)(Idle|Move|Wind|Strike|Rouse)$/;
 // Left and right follow the screen. Walls muffle, and so does having one's back turned.
 function hear(name, x, y) {
+  if (name==='underAttack') { cue('underAttack',{near:1,pan:Math.tanh((x-app.sim.player.x)/20)}); return; }
   if (name.startsWith('truck')) { cue(name); return; }
   if (riding() && name!=='stepHard') return;
   const s = app.sim, p = s.player, m = FOE.exec(name), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); let R = m ? CARRY[m[1]] : name === 'shutter' ? 46 : 20;
@@ -918,7 +950,7 @@ function drawFixtures(S, vis, Q) {
 }
 const HIGH = { gun: 0.75, arc: 1.5, relay: 1.35, hq: 1.7, wall: 0.95, sorter: 0.45, router: 0.45, junction: 0.4, unloader: 0.7, repair: 1.3, drone: 0.5 };
 function draw(dt = 0) {
-  fitView(); const W = cv.clientWidth, H = cv.clientHeight, full = Math.min(2, window.devicePixelRatio || 1);
+  fitView(); const W = cv.clientWidth, H = cv.clientHeight, full = Math.min(quality.mode === 'native' ? Infinity : 2, window.devicePixelRatio || 1);
   dpr = Math.min(full, Math.sqrt(quality.pixels / Math.max(1, W * H)));
   if (cv.width !== Math.round(W * full) || cv.height !== Math.round(H * full)) { cv.width = Math.round(W * full); cv.height = Math.round(H * full); }
   const s = app.sim, S = T * app.cam.z, p = s.player, t = now(), [ox, oy] = scr(0, 0), live = app.paused ? 0 : dt;
@@ -950,7 +982,9 @@ function draw(dt = 0) {
   for (const [k, X, Y, w, h] of props) if (vis(X, Y, 7)) Q.push([Y + (h || 1), () => { if (k === 'tram') foot(X + 0.15, Y + 0.3, (w || 1) - 0.3, (h || 1) - 0.4, 1.7); else foot(X + 0.5, Y + 0.92, 0.13, 0.09, 2.8, true); drawProp(k, X, Y, w, h, S); }]);
   for (let z = 1; z < 4; z++) { const Z = s.Z[z]; if (s.zones[z].claimed || s.zones[z].deploy || !vis(...Z.pad, 4)) continue; const [x, y] = scr(Z.pad[0] + 1, Z.pad[1] + 1); Q.push([Z.pad[1] + 1.7, () => { shadow(x, y + S * 0.8, S * 1.2); spr('pad', 0, x - 1.16 * S, y - 1.08 * S, 2.32 * S); }]); }
   for (const c of s.crates) if (vis(c.x, c.y) && s.spots(c)) Q.push([c.y + 0.5, () => on(LY.foe, () => { const [cx, y] = scr(c.x, c.y), busy = p.use > 0 && p.useKey === 'c' + c.id, x = cx + (busy ? Math.sin(t * 41) * S * 0.035 : 0); if (busy && Math.random() < 0.25) puff(c.x + (Math.random() - 0.5) * 0.7, c.y - 0.5, { r: 0.05, g: 0.25, life: 0.5 }); shadow(x, y + S * 0.45, S * 0.66); foot(c.x - 0.45, c.y - 0.12, 0.9, 0.58, 0.55); actor(c.safe ? 'safe' : 'crate', 0, x, y - S * 0.05, S); foes.push([x - S, y - S, 2 * S, 2 * S]); })]);
-  for (let z = 1; z < 4; z++) for (const n of s.Z[z].nests) if (!s.zones[z].claimed && vis(...n) && s.canSee(...n, 1)) Q.push([n[1] + 0.8, () => on(LY.foe, () => { const [nx, ny] = scr(n[0], n[1]); shadow(nx, ny + S * 0.9, S * 1.7); foot(n[0] - 1.1, n[1] - 0.3, 2.2, 1.15, 1.4); actor('nest', Math.floor(t * 2) % 2, nx, ny, S); foes.push([nx - 1.5 * S, ny - 1.5 * S, 3 * S, 3 * S]); })]);
+  for (let z = 1; z < 4; z++) for (const n of s.Z[z].nests) if ((!s.zones[z].claimed || s.zones[z].nest) && vis(...n) && s.canSee(...n, 1)) Q.push([n[1] + 0.8, () => on(LY.foe, () => { const [nx, ny] = scr(n[0], n[1]); shadow(nx, ny + S * 0.9, S * 1.7); foot(n[0] - 1.1, n[1] - 0.3, 2.2, 1.15, 1.4); const nest=s.zones[z].nest;
+    if (nest?.state==='razed') { spr('d_rubble_1',0,nx-S,ny-S,2*S); return; }
+    actor('nest', nest?.state==='thawed' ? 0 : Math.floor(t*2)%2, nx, ny, S); foes.push([nx - 1.5 * S, ny - 1.5 * S, 3 * S, 3 * S]); })]);
   for (const e of s.enemies) if (shown(e) > 0.02 && vis(e.x, e.y)) Q.push([e.y + ENEMY[e.k].r, () => on(LY.foe, () => { ctx.save();
     if (flat && !s.cheat.reveal && !s.litZone(s.zoneOf(e.x, e.y))) ctx.clip(lit ||= litPath(ox, oy, S));
     ctx.globalAlpha = shown(e); drawEnemy(e, S); ctx.restore(); const r = ENEMY[e.k].r, [x, y] = scr(e.x, e.y); foot(e.x, e.y + r * 0.35, r * 0.95, r * 0.62, e.k === 'boss' ? 2 : e.k === 'brute' ? 1.2 : 0.62, true); foes.push([x - 2 * S, y - 2 * S, 4 * S, 4 * S]); })]);
@@ -990,12 +1024,13 @@ function draw(dt = 0) {
   for (const q of s.plans) if (vis(q.x, q.y)) drawPlan(q, S);
   drawPreview(S); drawRange(S);
   drawSigns(S, vis, B);
+  drawAttacks(s,W,H,S);
   if (!p.dead) {
     const [x, y] = scr(p.x, p.y), PS = Math.max(S, 20);
     if (p.use > 0) { const u = s.useTarget(); if (u) { const [ux, uy] = u.k === 'crate' ? scr(u.o.x, u.o.y) : scr(s.Z[u.z].pad[0] + 1, s.Z[u.z].pad[1] + 1), r = PS * (u.k === 'crate' ? 0.85 : 1.5); dial(ux, uy, r, p.use / u.time, C.amber); } }
     if (p.reload > 0) { dial(x, y - PS * 1.55, PS * 0.26, 1 - p.reload / ARMS.reload, '#fff1cf', 3); }
   }
-  drawEchoes(W, H, dt); if (!stage.ok) drawHit(W, H); else drawHitSide(W, H); if (riding()) skipHint(ctx, W, H, 1 - (p.enter.t - ARRIVAL.step) / (ARRIVAL.land - ARRIVAL.step));
+  drawEchoes(W, H, dt); if (!stage.ok) drawHit(W, H); else drawHitSide(W, H);
   if (S > 14) for (const b of B) drawAlert(b, S);
   for (const f of s.fx) if (f.k === 'text') { const k = 1.1 - f.t, [x, y] = scr(f.x, f.y - 0.5 - (1 - Math.exp(-k * 3.4)) * 0.8); ctx.globalAlpha = Math.min(1, f.t * 2.4); text(f.s, x, y, 13 + 3 * Math.max(0, 1 - k * 7), '#fff8e6'); ctx.globalAlpha = 1; }
   if (app.g && !riding() && s.hudReveal() > 0.5 && !app.modal && (p.airStage < 2 || s.clean(p.x, p.y))) drawGuide(S, W, H);
@@ -1071,14 +1106,24 @@ function drawSigns(S, vis, B) {
   const s = app.sim, bar = (x, y, w, k, c, h = 3) => { ctx.fillStyle = 'rgba(6,10,16,.72)'; ctx.fillRect(x - 1.5, y - 1.5, w + 3, h + 3); ctx.fillStyle = c; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, k)), h); };
   if (!s.Y && S > 19) for (const [, x, y, size, label] of FIXTURES) if (label && vis(x, y, 4) && s.canSee(x + size * 0.5, y + 1)) { const [X, Y] = scr(x, y); text(label, X + size * S * 0.5, Y - 0.14 * S, S * 0.255, '#ebe1c8'); }
   if (app.tool === 'salvager') for (const n of s.N) if (vis(n.x, n.y) && !s.at(n.x, n.y)) { const [x, y] = scr(n.x, n.y); ctx.save(); ctx.strokeStyle = '#f2c469'; ctx.lineWidth = 1.5; ctx.setLineDash([S / 5, S / 6]); ctx.strokeRect(x + 1, y + 1, S * 2 - 2, S * 2 - 2); ctx.restore(); if (S > 14) text(ITEMS[n.item].n, x + S, y + 2.2 * S, 0.3 * S, '#fbf6e8'); }
-  for (let z = 1; z < 4; z++) for (const n of s.Z[z].nests) if (!s.zones[z].claimed && vis(...n) && s.canSee(...n, 1)) { const [nx, ny] = scr(n[0], n[1]); text(COPY.landmarks.nest, nx, ny + S * 1.8, S * 0.3, '#ffd9cf'); }
+  for (let z = 1; z < 4; z++) for (const n of s.Z[z].nests) if ((!s.zones[z].claimed || s.zones[z].nest) && vis(...n) && s.canSee(...n, 1)) { const [nx, ny] = scr(n[0], n[1]); const a=s.zones[z].nest;
+    if (a?.delay>0 || a?.state==='razed') continue;
+    const exposed = a && a.state!=='sealed';
+    const status = exposed ? (a.left>0 ? ' · '+Math.ceil(a.left)+'s' : ' · 出怪中') : ' · 积雪保护';
+    if (exposed) bar(nx-S,ny-S*1.4,2*S,a.hp/300,'#ff865b',5);
+    text(COPY.landmarks.nest+status,nx,ny+S*1.8,Math.max(12,S*.3),'#ffd9cf'); }
   for (const e of s.enemies) if (e.hp < e.max && shown(e) > 0.3 && vis(e.x, e.y)) { const [x, y] = scr(e.x, e.y), r = ENEMY[e.k].r * S, h = SPR[e.k].h / 16 * S; bar(x - r - 3, y - h / 2 - 9, 2 * r + 6, e.hp / e.max, '#ff7a52'); }
   if (S > 14) for (const b of B) { const m = BUILD[b.type].hp; if (b.hp < m - 0.5 && s.canSee(...s.mid(b), 0.6)) { const [x, y] = scr(b.x, b.y), w = BUILD[b.type].size * S - 8; bar(x + 4, y + 3, w, b.hp / m, b.hp / m > 0.5 ? '#9fd08a' : '#ff9a5a'); } }
   if (S > 18) for (const d of s.drops) if (d.n > 1 && vis(d.x, d.y) && (d.bag || s.spots(d))) { const [x, y] = scr(d.x, d.y); text('×' + d.n, x + S * 0.45, y, S * 0.3, '#fff'); }
   if (S > 11) for (const b of B) {
     const D = BUILD[b.type], [x, y] = scr(b.x, b.y), w = D.size * S, over = app.sel === b.id || (app.mouse.over && (([mx, my]) => mx >= b.x && my >= b.y && mx < b.x + D.size && my < b.y + D.size)(mouseW()));
+    if (b.sent && s.t-b.sent.t<2 && b.sent.dx!=null) {
+      const {i,dx,dy}=b.sent, u=x+w/2+dx*w*.64, v=y+w/2+dy*w*.64;
+      itemIcon(i,u,v,S*.48);
+      text(dx>0?'→':dx<0?'←':dy>0?'↓':'↑',u+dx*S*.55,v+dy*S*.55,S*.55,'#ffdc67');
+    }
     if (over && b.prog > 0 && D.size > 1) bar(x + 6, y + w + 6, w - 12, b.prog, C.amber);
-    if (b.type === 'relay') { const d = s.zones[b.zone].deploy, k = d ? d.t / d.dur : s.zones[b.zone].stab / 100; if (d || k < 1) { if (d) dial(x + w / 2, y + w * 0.62, S * 1.62, k, C.amber, 4); else bar(x + w / 2 - S * 0.9, y + w + S * 0.22, S * 1.8, k, '#a9d48c', 4); if (S > 18) text(d ? `接管中 ${Math.ceil(d.dur - d.t)}` : `稳固 ${Math.floor(k * 100)}%`, x + w / 2, y + w + S * (d ? 0.92 : 0.6), 13, '#fff8e6'); } }
+    if (b.type === 'relay') { const d = s.zones[b.zone].deploy, k = d ? d.t / d.dur : s.zones[b.zone].stab / 100; if (d || k < 1) { if (d) dial(x + w / 2, y + w * 0.62, S * 1.62, k, C.amber, 4); else bar(x + w / 2 - S * 0.9, y + w + S * 0.22, S * 1.8, k, '#a9d48c', 4); if (S > 18) text(d ? d.t<5 ? '准备 '+Math.ceil(5-d.t) : `接管中 ${Math.ceil(d.dur - d.t)}` : `稳固 ${Math.floor(k * 100)}%`, x + w / 2, y + w + S * (d ? 0.92 : 0.6), 13, '#fff8e6'); } }
     if (b.type === 'hq' && S > 16 && !s.stationDoor() && Math.hypot(s.player.x - b.x - 1.5, s.player.y - b.y - 1.5) < 9) text(BUILD.hq.n, x + w / 2, y + w + S * 0.35, S * 0.3, '#fbf6e8');
   }
   for (let z = 1; z < 4; z++) if (!s.zones[z].claimed && !s.zones[z].deploy && vis(...s.Z[z].pad) && s.canSee(s.Z[z].pad[0] + 1, s.Z[z].pad[1] + 1, 1)) { const [x, y] = scr(s.Z[z].pad[0] + 1, s.Z[z].pad[1] + 1); if (S > 14) text(s.player.bag[s.Z[z].kit] ? BUILD.relay.n + ' · 未启用' : COPY.landmarks.pad + ' · 需要' + ITEMS[s.Z[z].kit].n, x, y + S * 1.5, S * 0.27, '#fbf6e8'); }
@@ -1215,7 +1260,7 @@ function arrow(x, y, a, r, c) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); 
 function itemIcon(i, x, y, w) { if (w < 7) { ctx.fillStyle = ITEMS[i].c; ctx.fillRect(x - w / 3, y - w / 3, w / 1.5, w / 1.5); } else spr('item_' + i, 0, x - w / 2, y - w / 2, w); }
 // Bit k is set when the tile is fed by something moving in direction k.
 function feeds(s, b) {
-  let m = 0; for (let k = 0; k < 4; k++) { if (k === (b.dir + 2) % 4) continue; const n = s.at(b.x - DX[k], b.y - DY[k]); if (n && (n.items ? n.dir === k : k === b.dir || n.type === 'junction' || n.type === 'router' || n.type === 'sorter')) m |= 1 << k; }
+  let m = 0; for (let k = 0; k < 4; k++) { if (k === (b.dir + 2) % 4) continue; const n = s.at(b.x - DX[k], b.y - DY[k]); if (n && (n.items ? n.dir === k : n.type==='unloader' ? !n.one || n.dir===k : k === b.dir || n.type === 'junction' || n.type === 'router' || n.type === 'sorter')) m |= 1 << k; }
   return m;
 }
 function belt(type, d, mask, t, x, y, S, clean = false) {
@@ -1228,6 +1273,11 @@ function building(type, f, x, y, w, b, how) {
   spr(type, 0, X, Y, sw, how); if (type === 'miner') fanAt(ctx, X, Y, sw, on ? t * 5 : 0.4, how);
   if (on && SPR[type + '_glow'] && type !== 'smelter' && type !== 'gun') { const a = ctx.globalAlpha; ctx.globalAlpha = a * (type === 'relay' || type === 'arc' || type === 'repair' ? 0.8 + 0.2 * Math.sin(t * 2.4) : 1); spr(type + '_glow', 0, X, Y, sw); ctx.globalAlpha = a; emit(() => { ctx.globalAlpha = 0.7; spr(type + '_glow', 0, X, Y, sw); ctx.globalAlpha = 1; }); }
   if (type === 'gun') { if (b.live && !how) { spr('gun_glow', 0, X, Y, sw); emit(() => { ctx.globalAlpha = 0.8; spr('gun_glow', 0, X, Y, sw); ctx.globalAlpha = 1; }); } const g = sw * 324 / 256, a = b.ang || 0; ctx.save(); ctx.translate(X + sw / 2, Y + sw * 98 / 256); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1); spr('gun_barrel', 0, -g * 60 / 324, -g * 55 / 324, g, how); ctx.restore(); }
+  if (type==='unloader' && (b.one ?? !b.id)) {
+    ctx.save(); ctx.translate(x+w/2,y+w/2); ctx.rotate((b.dir||0)*Math.PI/2);
+    ctx.beginPath(); ctx.moveTo(.6*w,0); ctx.lineTo(.31*w,-.19*w); ctx.lineTo(.31*w,.19*w); ctx.closePath();
+    ctx.lineWidth=2; ctx.strokeStyle='#172328'; ctx.stroke(); ctx.fillStyle='#ffdc67'; ctx.fill(); ctx.restore();
+  }
   if (type === 'unloader' && b.filter) itemIcon(b.filter, x + w / 2, y + w * 0.5, w * 0.58);
   if (type === 'sorter' && b.filter) itemIcon(b.filter, x + w / 2, y + w * 0.4, w * 0.55);
   if (type === 'assembler' && b.recipe) itemIcon(RECIPES[b.recipe].out[0], x + w * 0.5, y + w * 0.62, w * 0.32);
@@ -1437,6 +1487,7 @@ function drawPlan(p, S) {
 function toolSteps() {
   const t = app.tool; if (!t || t === 'spawn' || t === 'del' || !app.mouse.over) return null;
   if (t === 'paste') return pasteAt(); if (t === 'belt' || t === 'fastbelt') return beltPreview().steps;
+  if (t==='unloader' && !app.aimed) app.dir = app.sim.outlet(...toolCell(t));
   if (isTurret(t) && !app.aimed) { const [mx, my] = toolCell(t); app.dir = app.sim.facing(mx, my); } // faces the frozen side until R is used
   const L = rowPlan(), e = L[L.length - 1], q = !app.drag && app.sim.planAt(e.x, e.y); return q && q.type === t && q.x === e.x && q.y === e.y ? null : L; // null: the pointer still rests on what was just planned
 }
@@ -1449,7 +1500,7 @@ function drawPreview(S) {
     const key = (q.y + DY[q.dir])*MAP_W + q.x + DX[q.dir];
     masks.set(key, (masks.get(key) || 0) | (1 << q.dir));
   }
-  for (const q of [...L].sort((a, b) => a.y - b.y)) { const [x, y] = scr(q.x, q.y), w = BUILD[q.type].size * S; if (!BUILD[q.type].logi) footing(x, y, w, S, 0.24); ctx.globalAlpha = 0.85; building(q.type, 0, x, y, w, { ...q.opt, feedMask: masks.size ? (masks.get(q.y*MAP_W+q.x) || 0) | feeds(app.sim,q) : undefined, dir: q.dir === undefined ? app.dir : q.dir }); } ctx.globalAlpha = 1;
+  for (const q of [...L].sort((a, b) => a.y - b.y)) { const [x, y] = scr(q.x, q.y), w = BUILD[q.type].size * S; if (!BUILD[q.type].logi) footing(x, y, w, S, 0.24); ctx.globalAlpha = 0.85; building(q.type, 0, x, y, w, { ...q.opt, feedMask: masks.size ? (masks.get(q.y*MAP_W+q.x) || 0) | feeds(app.sim,q) : undefined, dir: q.dir ?? (q.type==='unloader'&&!app.aimed ? app.sim.outlet(q.x,q.y) : app.dir) }); } ctx.globalAlpha = 1;
 }
 function drawPick(S) {
   const s = app.sim, b = app.box; for (const id of app.pick) { const o = s.thing(id); if (!o) { app.pick.delete(id); continue; } const [x, y] = scr(o.x, o.y), w = BUILD[o.type].size * S; ctx.fillStyle = 'rgba(255,216,74,.16)'; ctx.fillRect(x, y, w, w); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, w - 2); }
@@ -1567,10 +1618,45 @@ function drawOverlays(S, x0, y0, x1, y1) {
     ctx.restore();
   }
 }
+function drawAttacks(s,W,H,S) {
+  const pulse = soften.flash || calm.matches ? 1 : .8+.2*Math.cos(now()*6);
+  for (const b of s.buildings.values()) {
+    if (!(s.t-b.hitT<4) || !['hq','relay'].includes(b.type)) continue;
+    const [x,y]=scr(...s.mid(b)), size=BUILD[b.type].size*S+10;
+    const dx=x-W/2,dy=y-H/2,a=Math.atan2(dy,dx);
+    const k=Math.min(1,(W/2-38)/(Math.abs(dx)||1),(H/2-38)/(Math.abs(dy)||1));
+    ctx.save();ctx.globalAlpha=pulse;ctx.strokeStyle='#ff5146';ctx.lineWidth=4;
+    ctx.strokeRect(x-size/2,y-size/2,size,size);
+    ctx.translate(W/2+dx*k,H/2+dy*k);ctx.rotate(a);
+    if (k===1) ctx.translate(-size*.65,0);
+    ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-10,-12);ctx.lineTo(-5,0);ctx.lineTo(-10,12);ctx.closePath();
+    ctx.fillStyle='#ff493d';ctx.fill();ctx.strokeStyle='#fff2cc';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  }
+}
 function drawMini() {
   const s = app.sim, k = 2, flash1 = Math.floor(performance.now() / 350) % 2; mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = true; mctx.drawImage(ground.overview(false), 0, 0, MAP_W * k, MAP_H * k); mctx.save(); mctx.beginPath(); for (let z = 1; z < 4; z++) if (!s.zones[z].claimed) mctx.rect(s.Z[z].rect[0][0] * k, s.Z[z].rect[0][1] * k, s.Z[z].rect[0][2] * k, s.Z[z].rect[0][3] * k); mctx.clip(); mctx.drawImage(ground.overview(true), 0, 0, MAP_W * k, MAP_H * k); mctx.restore(); if (dark) { mctx.globalAlpha = 0.93; mctx.drawImage(dark.veil.c, 0, 0, MAP_W * k, MAP_H * k); mctx.globalAlpha = 1; }
   for (let z = 1; z < 4; z++) { const [x, y, w, h] = s.Z[z].rect[0]; mctx.strokeStyle = s.zones[z].claimed ? '#f7b63f' : '#24485a'; mctx.lineWidth = 1; mctx.strokeRect(s.Z[z].pad[0] * k - 1, s.Z[z].pad[1] * k - 1, 6, 6); }
   for (const b of s.buildings.values()) { const z = BUILD[b.type].size * k; mctx.fillStyle = b.items ? '#4a5258' : isTurret(b.type) ? '#ffd15c' : '#24485a'; mctx.fillRect(b.x * k, b.y * k, z, z); }
+  for (const e of s.enemies) {
+    if (e.hp<=0 || !s.zones[s.zoneOf(e.x,e.y)].claimed || !s.sighted(e)) continue;
+    mctx.save(); mctx.translate(e.x*k,e.y*k); mctx.beginPath();
+    if (e.k==='runner') mctx.arc(0,0,2.3,0,7);
+    else if (e.k==='boss') {
+      for (let i=0;i<10;i++) { const a=i*Math.PI/5-Math.PI/2,r=i%2?3:6; mctx.lineTo(r*Math.cos(a),r*Math.sin(a)); }
+      mctx.closePath();
+    } else { if (e.k==='spitter') mctx.rotate(Math.PI/4); const r=e.k==='brute'?4:2.8; mctx.rect(-r,-r,r*2,r*2); }
+    mctx.strokeStyle='#411115'; mctx.lineWidth=2; mctx.stroke(); mctx.fillStyle='#ff3d32'; mctx.fill(); mctx.restore();
+  }
+  for (const b of s.buildings.values()) if (s.t-b.hitT<4 && ['hq','relay'].includes(b.type)) {
+    const [x,y]=s.mid(b);mctx.strokeStyle=flash1?'#ff3d32':'#ffefc0';mctx.lineWidth=2;
+    mctx.beginPath();mctx.arc(x*k,y*k,8,0,7);mctx.stroke();
+  }
+  for (const z of [1,2]) {
+    const n=s.zones[z].nest;
+    if (s.won || n.delay>0 || !['thawed','active'].includes(n.state)) continue;
+    const [x,y]=s.Z[z].nests[0]; mctx.strokeStyle=n.left>30?'#ffc75c':flash1?'#ff563c':'#ffe6b4';
+    mctx.lineWidth=2; mctx.strokeRect(x*k-5,y*k-5,10,10);
+  }
   mctx.fillStyle = '#8fd8ff'; for (const p of s.plans) mctx.fillRect(p.x * k, p.y * k, BUILD[p.type].size * k, BUILD[p.type].size * k);
   mctx.fillStyle = '#8fd8ff'; for (const c of s.crew) if (c.leg) mctx.fillRect(c.x * k - 1.5, c.y * k - 1.5, 3, 3);
   for (const d of s.drops) if (d.bag) { mctx.fillStyle = '#ff5fa2'; mctx.fillRect(d.x * k - 2, d.y * k - 2, 4, 4); }
@@ -1614,7 +1700,11 @@ function hud() {
   // right column
   $('b-tech').hidden = !showPanel(s, 'tech'); setHTML($('b-mute'), sound.muted ? H.soundOff : H.soundOn); $('map').hidden = !showPanel(s, 'map'); if (!$('map').hidden) drawMini();
   h = s.won ? '<b class="good">中央热井已点火</b>' : '';
-  h += s.zones.map((q, i) => q.deploy ? `<div class="warn">${icon('ic_flag')}${s.Z[i].n}：再守 ${Math.ceil(q.deploy.dur - q.deploy.t)} 秒</div>` : i && q.claimed && q.stab < 100 && i !== z ? `<div class="dim factory">${icon('ic_flag')}${s.Z[i].n}：稳固中 ${Math.floor(q.stab)}%</div>` : '').join('');
+  h += s.zones.map((q, i) => q.deploy ? `<div class="warn">${icon('ic_flag')}${s.Z[i].n} · ${q.deploy.t<5 ? '准备 '+Math.ceil(5-q.deploy.t) : '再守 '+Math.ceil(q.deploy.dur-q.deploy.t)} 秒</div>` : i && q.claimed && q.stab < 100 && i !== z ? `<div class="dim factory">${icon('ic_flag')}${s.Z[i].n}：稳固中 ${Math.floor(q.stab)}%</div>` : '').join('');
+  if (!s.won) for (const z of [1,2]) {
+    const n=s.zones[z].nest;
+    if (!n.delay && ['active','thawed'].includes(n.state)) h += '<div class="warn">'+s.Z[z].n+' · 摧毁拆除机库 '+(n.left>0?Math.ceil(n.left)+' 秒':'出怪中')+'</div>';
+  }
   const rest = away && !/<div class="(row|warn|)"/.test(h.replace(/<div class="factory">.*?<\/div><\/div>/g, '')); if (showPanel(s, 'power')) h = powerPanel(s) + h; $('eco').hidden = !h || rest; setHTML($('eco'), h);
   // rig and backpack
   const hp = p.hp / s.maxHp(), cells = Math.ceil(hp * 10); $('rig').className = 'box' + (hp < 0.35 ? ' low' : '');
@@ -1661,7 +1751,16 @@ function hud() {
     : ut ? (ut.k === 'crate' ? `按住 E 打开${ut.o.safe ? '保险柜（慢，动静大，更值钱）' : '物资箱'}` : ut.ok ? `按住 E 部署${ITEMS[ut.kit].n}，然后守住 ${s.Z[ut.z].dur} 秒` : `这里是${COPY.landmarks.pad}：需要背包里有${ITEMS[ut.kit].n}`)
       : bw >= cap && !clean ? '背包已满，按 Tab 可以丢下物品' : '';
   $('hint').hidden = !hint; setHTML($('hint'), hint);
-  setHTML($('toast'), app.toasts.map(t => `<div class="${t.kind}">${t.msg}</div>`).join(''));
+  const attacked = [];
+  for (const b of s.buildings.values()) if (s.t-b.hitT<4 && ['hq','relay'].includes(b.type)) {
+    const [x,y] = s.mid(b);
+    const dir = Math.round(Math.atan2(y-p.y,x-p.x)*4/Math.PI);
+    const title = b.type==='hq' ? '维修站' : s.Z[b.zone].n+'信标';
+    attacked.push('<div><b>'+'→↘↓↙←↖↑↗'[(dir+8)%8]+'</b>'+title+'受袭　'+Math.max(1,Math.floor(b.hp/BUILD[b.type].hp*100))+'%</div>');
+  }
+  $('attack').hidden=!attacked.length;
+  setHTML($('attack'),attacked.join(''));
+  setHTML($('toast'), app.toasts.filter(t=>!attacked.length || !t.msg.endsWith('正在遭受攻击！')).map(t => `<div class="${t.kind}">${t.msg}</div>`).join(''));
   hover();
   // The name of a place is shown on arrival, and once more in warm light when it has been won back.
   if (!riding() && !app.modal && !opening.shown && !p.dead && s.hudReveal(0.4) >= 1) {
@@ -1737,6 +1836,12 @@ function inspect(b) {
   if (b.type === 'gun') h += `<div>${chip('ammo', b.nr)}　${b.ar ? chip('ap', b.ar) : ''}</div><div class="grid">${['ammo', 'ap'].filter(k => p.bag[k]).map(put).join('')}</div>`;
   if (b.type === 'drone') h += `<div>待运 <span class="num">${b.cnt}/24</span></div>`;
   h += `<div class="row dim" style="margin-top:6px"><span>${COPY.hud.hp} <span class="num">${Math.ceil(b.hp)}/${D.hp}</span></span>${s.drawOf(b) ? `<span>用电 <span class="num">${s.drawOf(b)}</span></span>` : ''}</div>`;
+  if (b.type==='smelter' || b.type==='assembler') {
+    const counts = {};
+    for (const q of b.returns || []) if (s.t-q.t<60) counts[q.i]=(counts[q.i]||0)+1;
+    h += '<div class="lab">近 60 秒回流到维修站 · '+(Object.entries(counts).map(([k,n])=>chip(k,n)).join(' ')||'0')+'</div><button data-act="returnFlow">混合带自动回流 · '+(b.returnOff?'关':'开')+'</button>';
+  }
+  if (b.type==='unloader') h += '<div class="warn">'+(b.one?'出货 '+ '→↓←↑'[b.dir]+' · 按 R 旋转':'旧式四向 · 按 R 改为单向')+'</div>';
   if (b.sent && s.t - b.sent.t < 8) h += `<div class="good">${fill(M.sent, { item: ITEMS[b.sent.i].n })}</div>`;
   if (Object.keys(s.made(b)).length) h += `<div class="grid"><button data-act="grab" ${off}>${M.grab} F</button></div>`;
   if (b.type === 'assembler') h += recipes(s, b.recipe);
@@ -1771,7 +1876,7 @@ function settings() {
 function openHelp() {
   const s0 = app.sim;
   const made = k => { const r = Object.keys(RECIPES).find(q => RECIPES[q].out[0] === k); return r ? `${BUILD[RECIPES[r].m].n}：${Object.keys(RECIPES[r].in).map(i => ITEMS[i].n + '×' + RECIPES[r].in[i]).join(' + ')}` : ITEMS[k].loot ? '在封冬区搜刮，或用拆解机' : '用采矿机开采'; };
-  show('help', `<div class="row"><h2>图鉴与帮助</h2><span>${s0.won?'<button data-act="replay">重看交接实况</button>':""} <button data-act="log">复制试玩记录</button> <button data-act="close">关闭 H</button></span></div>${settings()}${HELP(s0.Y)}
+  show('help', `<div class="row"><h2>图鉴与帮助</h2><span>${s0.won&&!s0.stats.pendingFilm?'<button data-act="replay">重看片尾</button>':""} <button data-act="log">复制试玩记录</button> <button data-act="close">关闭 H</button></span></div>${settings()}${HELP(s0.Y)}
   <h3>${COPY.help.weaponsHeading}</h3><div class="lgs">${COPY.help.weapons.map((q,i)=>row(['pistol','rifle','item_ammo'][i],q.title,q.text)).join('')}</div>
   ${s0.tune.sprint?`<h3>${COPY.help.movementHeading}</h3><div class="lgs">${COPY.help.movement.map((q,i)=>row(['ic_bag','ic_alert'][i],q.title,q.text)).join('')}</div>`:''}
   <h3>${COPY.sight.heading}</h3><div class="lgs">${COPY.sight.items.map((q, i) => row({ flashlight: 'ic_power', explored: 'ic_flag', hitFeedback: 'ic_hp', enemyEyes: 'runner', listen: 'ic_alert', turretFacing: 'gun' }[q.id], q.title, q.text)).join('')}</div>
@@ -1811,35 +1916,35 @@ function openOrder(i = 0) {
   const o = COPY.records[i];
   show('order', `<div class="slip"><div class="row"><span class="dim">冬管局 · 存根</span><b class="no">${o.id}</b></div><h2>${o.title}</h2><table>${o.fields.map(f => `<tr><td>${f.label}</td><td>${f.value}</td></tr>`).join('')}</table><div class="stamp">${o.stamp}</div></div><div class="go"><button data-act="close" class="pri">收好记录</button></div>`);
 }
-let filmStop=null;
-function finishFilm(){
-  if(!filmStop)return;
-  filmStop();filmStop=null;
-  $('skipFilm').hidden=true;$('reportFilm').hidden=true;
+let filmStop = null, lockedFilm = false;
+function finishFilm() {
+  if (!filmStop) return;
+  filmStop(); filmStop = null;
+  if (lockedFilm) {
+    lockedFilm = false;
+    delete app.sim.stats.pendingFilm;
+    if (keeps(app.sim)) save();
+  }
+  $('skipFilm').hidden = true;
   if (dbg?.kind === 'film') { dbg.restore(); return; }
-  $('handoff').hidden=false;$('handoff').classList.add('arrived');$('sheet').scrollTop=0;
+  $('handoff').hidden = false;
+  $('handoff').classList.add('arrived');
+  $('sheet').scrollTop = 0;
 }
-function playTrailer(){
-  filmStop?.();
-  $('reportFilm').hidden=true;
-  $('handoff').hidden=true;
-  $('skipFilm').hidden=false;
-  $('sheet').scrollTop=0;
-  const video=document.createElement('video');
-  video.id='endingTrailer';
-  video.setAttribute('aria-label','春班 · 预告片');
-  $('sheet').prepend(video);
-  filmStop=startTrailer(video,finishFilm);
-}
-function playFilm(withTrailer=false){
-  if(filmStop)finishFilm();
-  // The previous screening changed hidden attributes while the sheet markup stayed cached.
+function playFilm(automatic = false) {
+  if (filmStop) return;
+  lockedFilm = automatic;
   cache.delete($('sheet'));
   const s=app.sim, data=s.stats.handover||{sectors:s.claimedCount(),cores:(s.stats.manual.core||0)+(s.stats.auto.core||0),elapsed:s.metrics.first.win??s.played()};
-  show('end','<canvas id="reportFilm" width="1600" height="900"></canvas><button id="skipFilm" data-act="skipFilm">跳过　Esc</button><div id="handoff" hidden>'+docket(data,clock(data.elapsed))+'</div>');
-  $('modal').classList.add('cinema');$('sheet').scrollTop=0;
-  if(dbg?.snapshot) $('handoff').querySelector('[data-act=trailer]').remove();
-  filmStop=startFilm($('reportFilm'),withTrailer ? playTrailer : finishFilm,calm.matches);
+  show('end','<button id="skipFilm" data-act="skipFilm" hidden>退出回看　Esc</button><div id="handoff" hidden>'+docket(data,clock(data.elapsed))+'</div>');
+  $('modal').classList.add('cinema');
+  $('sheet').scrollTop = 0;
+  $('skipFilm').hidden = automatic;
+  const video = trailerElement();
+  video.id = 'endingTrailer';
+  video.setAttribute('aria-label','春班 · 片尾预告片');
+  $('sheet').prepend(video);
+  filmStop = startTrailer(video, finishFilm);
 }
 function openEnd() {
   const s = app.sim, m = s.metrics, E = COPY.ending, avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
@@ -1852,7 +1957,7 @@ function openEnd() {
 // Playtest record as plain text, one line per trip into frozen land.
 export function playLog() {
   const s = app.sim, m = s.metrics, L = m.raids, first = m.first || {};
-  return [`春班 v0.4.3 试玩记录　用时 ${clock(s.played())}　种子 ${s.seed}`, `滤芯 ${s.maxAir()} 秒 + ${s.tune.filterSpare} 秒 × 备用　枪声 ${s.tune.gunNoise} 格　浮机 ${s.tune.crew} 架　出勤规模 ${s.squad} 人档　紧急重启 ${s.stats.rescues || 0} 次`, `出勤 ${L.length}，离线 ${m.deaths}，波次 ${s.wave.n}，损失建筑 ${s.stats.lostBuildings}，首次接管 ${first.claim === undefined ? '无' : clock(first.claim)}`,
+  return [`春班 v0.4.4 试玩记录　用时 ${clock(s.played())}　种子 ${s.seed}`, `滤芯 ${s.maxAir()} 秒 + ${s.tune.filterSpare} 秒 × 备用　枪声 ${s.tune.gunNoise} 格　浮机 ${s.tune.crew} 架　出勤规模 ${s.squad} 人档　紧急重启 ${s.stats.rescues || 0} 次`, `出勤 ${L.length}，离线 ${m.deaths}，波次 ${s.wave.n}，损失建筑 ${s.stats.lostBuildings}，首次接管 ${first.claim === undefined ? '无' : clock(first.claim)}`,
     ...L.map((r, i) => `${i + 1}. [${clock(r.at)}] ${s.Z[r.zone].n} ${r.dur} 秒，` + (r.died ? `离线于 ${r.where}，背包 ${r.load}` : `背包带回 ${r.load}，剩余滤芯 ${r.air} 秒`) + (r.trips ? `，浮机送回 ${r.sent}（${r.trips} 趟）` : ''))].join('\n');
 }
 function copyText(t) {

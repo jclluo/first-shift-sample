@@ -181,7 +181,7 @@ export const ARMS = { box:16, pistol:8, rifle:24, gap:.28, autoGap:.13, damage:1
 export const GAIT = { base:5.6, loadBase:.35, loadSnow:.25, walk:2.8, run:5.2, stride:1.54, runStride:1.768, homeStride:1.6, jitter:.04, fade:.6, radius:5 };
 export const TUNE_DEF = {
   sprint:       [1, 0, 1, 1, '封冬区冲刺'],
-  waveInterval: [120, 20, 300, 5,   '波次间隔 (秒)'],
+  waveInterval: [132, 20, 300, 1,   '波次间隔 (秒)'],
   waveStrength: [1, 0, 4, 0.1,      '波次强度'],
   heatFactor:   [1, 0, 4, 0.1,      '工业热度影响'],
   filterTank:   [45, 15, 180, 5,    '滤芯主仓 (秒)'],

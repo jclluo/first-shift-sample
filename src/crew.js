@@ -67,7 +67,8 @@ export const crewMethods = {
     if (this.plans.length >= MAX_PLANS) return COPY.crew.tooMany;
     const n = BUILD[type].size; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = this.planAt(x + i, y + j); if (q) this.dropPlan(q); }
     const q = { id: this.nextId++, type, x, y, dir, opt: {}, left: this.buildTime(type), paid: null, by: -1, why: null };
-    for (const k of ['recipe', 'filter', 'keep']) if (opt && opt[k] !== undefined && opt[k] !== null) q.opt[k] = opt[k];
+    for (const k of ['recipe', 'filter', 'keep', 'one', 'returnOff']) if (opt && opt[k] !== undefined && opt[k] !== null) q.opt[k] = opt[k];
+    if (type === 'unloader') q.opt.one = opt?.one !== false;
     this.plans.push(q); this._plans = null; this._scan = 0; return null;
   },
   cmdPlanBelt(steps) { let n = 0; for (const q of steps) if (!q.why && !this.cmdPlan(q.type, q.x, q.y, q.dir)) n++; return n; },
@@ -213,7 +214,7 @@ export const crewMethods = {
   copyOf(ids) {
     const L = [...ids].map(id => this.thing(id)).filter(o => o && !BUILD[o.type].hidden); if (!L.length) return null;
     const x = Math.min(...L.map(o => o.x)), y = Math.min(...L.map(o => o.y)), size = o => BUILD[o.type].size;
-    return { w: Math.max(...L.map(o => o.x + size(o))) - x, h: Math.max(...L.map(o => o.y + size(o))) - y, items: L.map(o => { const s = o.opt || o, opt = {}; for (const k of ['recipe', 'filter', 'keep']) if (s[k] !== undefined && s[k] !== null) opt[k] = s[k]; return { type: o.type, x: o.x - x, y: o.y - y, dir: o.dir || 0, opt }; }) };
+    return { w: Math.max(...L.map(o => o.x + size(o))) - x, h: Math.max(...L.map(o => o.y + size(o))) - y, items: L.map(o => { const s = o.opt || o, opt = o.type === 'unloader' ? {one:!!s.one} : {}; for (const k of ['recipe', 'filter', 'keep', 'one', 'returnOff']) if (s[k] !== undefined && s[k] !== null) opt[k] = s[k]; return { type: o.type, x: o.x - x, y: o.y - y, dir: o.dir || 0, opt }; }) };
   },
   // The steps a pasted blueprint consists of. Anything in the way stays: a paste never replaces what stands or is planned there.
   pasteSteps(clip, x, y) {

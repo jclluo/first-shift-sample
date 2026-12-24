@@ -6,7 +6,7 @@
 
 **[观看预告片 · Trailer · 720p · 1:54](assets/video/first-shift-pv.mp4)**　·　[原版封面](docs/cover.jpg)
 
-**v0.4.3**　/　桌面浏览器　/　键盘与鼠标　/　简体中文　/　单人
+**v0.4.4**　/　桌面浏览器　/　键盘与鼠标　/　简体中文　/　单人
 
 > 一座城市靠拆掉自己熬过了长冬。现在春天到了，冬管局还在拆。今天轮到你上早班。
 
@@ -39,6 +39,12 @@ Choose **快速体验** for a three-minute defense or **开始早班** for the f
 - **在黑暗里停一下。** 越过雪线，基地的音乐会渐渐隐去。听清履带声从哪边来，再决定要不要多开一个保险柜。背得越重，回程越慢，收到返程预警就动身。
 - **给防线留一道门。** 拆除机会在绕路和破墙之间选择。让机枪塔朝着缺口，再铺条弹药带经过塔边。机枪塔停电还能打，断弹就会熄灯。
 
+## 回暖之后 · v0.4.4
+
+激活信标后有 5 秒准备时间，照明圈内的敌机会显形。车辆段和温室接管后，向地图上标出的拆除机库开火。120 秒后它会恢复出怪，仍可摧毁。守住信标，机库就不会重建。
+
+卸货器按箭头方向出货。旧存档保留四向出口，按 `R` 才改为单向。熔炉和装配机面板可查看或关闭混合带回流。画面模糊时，在 `H` 的画质设置中可选「原生」。
+
 ## 常用操作 · Controls
 
 | 按键 | 动作 |
@@ -54,14 +60,14 @@ Choose **快速体验** for a three-minute defense or **开始早班** for the f
 
 下载仓库后，用 Chrome 或 Edge 打开 `dist/index.html` 即可离线玩。离线版与网页版使用各自的浏览器存档。
 
-离线拷贝时，把 `first-shift-pv.mp4` 和 HTML 放在同一目录。通关后先放交接实况，再放预告片。按 `Esc` 或空格直接看交接单，两段都能单独重看。视频缺失或浏览器无法解码时仍可结算。
+离线拷贝时，将 `first-shift-pv.mp4` 和 `first-shift-pv-h264.mp4` 与 HTML 放在同一目录。通关后仅播放一次 114.3 秒预告片，随后显示交接单。开场和通关播放不接受跳过。通过交接单或 `H` 主动重看时，可用 `Esc` 或空格退出。两个编码都无法播放时仍可结算。
 
 Open `dist/index.html` in Chrome or Edge. To rebuild or run tests, use Node.js 22+ with no npm packages to install.
 
 ```sh
 npm run build              # dist/index.html
 npm test
-node build.mjs --release   # output/First-Shift-v0.4.3.html
+node build.mjs --release   # output/First-Shift-v0.4.4.html
 ```
 
 本地调试用 `node build.mjs --admin`，进入游戏后按 `F2`，存档独立。正式构建不含调试菜单。产品简介可用 `python tools/product_brief.py` 重新生成，需 ReportLab 4、Pillow 和[脚本列出的字体](tools/product_brief.py)。

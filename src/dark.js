@@ -17,10 +17,10 @@ export class Dark {
   lamps(s) { const k = s.lamps; return k >= 1 || k <= 0 ? k : k * (0.55 + 0.45 * Math.sign(Math.sin(k * 47) + Math.sin(k * 23 + 1))); }
   update(s, ground, dt) {
     // Darkness over every tile. Redrawn only while something about it changes.
-    const l0 = this.lamps(s), all = s.cheat.reveal, key = [l0, s.tune.darkness, all, ...s.zones.map((z, i) => (z.claimed ? Math.min(90, ground.R[i]).toFixed(1) : 0))].join();
+    const l0 = this.lamps(s), all = s.cheat.reveal, key = [s._bub?.z,l0, s.tune.darkness, all, ...s.zones.map((z, i) => (z.claimed ? Math.min(90, ground.R[i]).toFixed(1) : 0))].join();
     if (key !== this.key) {
       this.key = key; this.rev++; const d = this.shade.I.data;
-      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { const z = s.zoneOf(x, y); this.lit[y * MAP_W + x] = all ? 1 : z ? (s.zones[z].claimed && !ground.cover(x + 0.5, y + 0.5) ? 1 : 0) : l0; }
+      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { const z = s.zoneOf(x, y); this.lit[y * MAP_W + x] = all || s.relayLight(x+.5,y+.5) ? 1 : z ? (s.zones[z].claimed && !ground.cover(x + 0.5, y + 0.5) ? 1 : 0) : l0; }
       blur(this.lit, this.tmp);
       for (let i = 0; i < SIZE; i++) { d[i * 4] = 10; d[i * 4 + 1] = 17; d[i * 4 + 2] = 28; d[i * 4 + 3] = 255 * s.tune.darkness * (1 - this.lit[i]); }
       this.shade.g.putImageData(this.shade.I, 0, 0);

@@ -61,6 +61,10 @@ body.air3 #edge{opacity:1;animation:pulse .95s infinite ease-in-out}
 #res>div b{font-size:18px;line-height:20px;font-weight:600}#res>div small{grid-column:2;font-size:11px;line-height:13px}#res>div .nm{grid-row:1/3;display:flex;align-items:center;font-size:0}#res>div .nm .ic{width:30px;height:30px;margin:0;filter:drop-shadow(0 1px 3px rgba(3,6,10,.8))}
 #res.few>div .nm,#res.all>div .nm{font-size:13px;gap:6px}
 #res button{pointer-events:auto;height:24px;align-self:center;margin-left:8px;font-size:12px;color:var(--dim)}
+#attack{display:grid;gap:4px;max-width:100%}
+#attack[hidden]{display:none}
+#attack div{display:flex;align-items:center;justify-content:center;gap:12px;min-width:240px;padding:6px 15px;background:#751f1cec;color:#fff4da;border-inline:4px solid #ff6f56;font-weight:700;white-space:nowrap}
+#attack b{font-size:20px;line-height:1;color:#ffe8ab}
 #toast{display:flex;flex-direction:column;align-items:center;gap:5px}
 #toast div{background:linear-gradient(90deg,transparent,rgba(6,11,17,.86) 12%,rgba(6,11,17,.86) 88%,transparent);padding:6px 44px;font-weight:600;text-align:center;text-shadow:var(--lift);animation:drop .28s cubic-bezier(.2,.9,.3,1)}
 #toast div::before{content:'';display:inline-block;width:6px;height:6px;transform:rotate(45deg);margin:0 11px 2px 0;background:var(--acc)}
@@ -213,8 +217,7 @@ body.intro #left,body.intro #right,body.intro #top,body.intro #bl,body.intro #br
 #modal.end.cinema{background:#01070b;z-index:98}
 #modal.end.cinema #sheet{width:100vw;height:100dvh;max-height:100dvh;background:none;display:grid;place-items:center;overflow:auto;padding:0;border:none}
 #modal.end.cinema #sheet>*{margin:0}
-#modal.end.cinema canvas{width:min(100vw,177.7778vh);height:auto;max-width:100%;display:block}
-#endingTrailer{display:block;width:100%;height:100dvh;object-fit:contain;background:#000}
+#endingTrailer{pointer-events:none;display:block;width:100%;height:100dvh;object-fit:contain;background:#000}
 #modal.end.cinema [hidden]{display:none!important}
 #modal.end.cinema #skipFilm{position:fixed;right:2.6vw;top:3vh;z-index:2;background:#071721cc;padding:8px 15px;color:#e1f4fc;border-color:#bad7e165}
 #handoff{width:min(835px,93vw);padding:5vh 0;position:relative;margin:auto}

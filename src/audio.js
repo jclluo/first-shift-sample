@@ -33,7 +33,7 @@ for (const [k, duration, level] of [['runner', 0.29, 0.059], ['spitter', 0.43, 0
 // Arrival by truck, the station door and blows against the rig.
 Object.assign(FIELD, { truckDrive: [1, 2.5, 7, 0.087, 1], truckBrake: [1, 0.7, 7, 0.099, 1], truckOff: [1, 1.05, 7, 0.055, 1], truckDoor: [1, 0.6, 7, 0.09, 1], stationDoor: [1, 1.2, 6, 0.081, 1], hurt: [3, 0.26, 9, 0.15, 2] });
 FIELD.bossIdle[1] = 1.16; FIELD.bossStrike[3] = 0.108;
-export const CUES = ['stepSnow', 'snowBrush', 'stepHard', 'dash', 'shot', 'turret', 'reload', 'dry', 'hit', 'boom', 'pickup', 'crate', 'place', 'remove', 'deny', 'research', 'enemyNear', 'wave', 'claim', 'relayLost', 'search', 'searchSafe', 'weld', 'send', 'deliver', 'filter', ...Object.keys(FIELD)];
+export const CUES = ['stepSnow', 'snowBrush', 'stepHard', 'dash', 'shot', 'turret', 'reload', 'dry', 'hit', 'boom', 'pickup', 'crate', 'place', 'remove', 'deny', 'research', 'enemyNear', 'underAttack', 'wave', 'claim', 'relayLost', 'search', 'searchSafe', 'weld', 'send', 'deliver', 'filter', ...Object.keys(FIELD)];
 
 function clamp(v, lo, hi, fb) { return typeof v === 'number' && !Number.isNaN(v) ? Math.max(lo, Math.min(hi, v)) : fb; }
 function rnd(lo, hi) { return lo + Math.random() * (hi - lo); }
@@ -352,7 +352,7 @@ function loadSamples(decoder=ctx, early=false) {
 }
 
 // Shuffle without replacement, avoiding a repeat across bag boundaries.
-function take(name, count, gap, dur, prio, level) {
+function take(name, count, gap, dur, prio, level, repeat = false) {
   const bag = [];
   let last = 0;
   return { gap, dur, prio, play(v, out, t, d, air) {
@@ -402,7 +402,13 @@ function take(name, count, gap, dur, prio, level) {
       // A delayed warning must still end on the attack frame.
       const offset = v.warning ? Math.max(0, now - t) : 0;
       v.endAt = now + (buf.duration - offset) / src.playbackRate.value + 0.02;
-      v.bindEnd(src); src.start(now, offset);
+      if (repeat) {
+        const echo = v.src(ctx.createBufferSource());
+        echo.buffer = buf; echo.playbackRate.value = .88; echo.connect(gain);
+        v.endAt = now+.4+buf.duration/.88+.02;
+        v.bindEnd(echo); echo.start(now+.4);
+      } else v.bindEnd(src);
+      src.start(now, offset);
     }
     if (loading.has(key)) loading.get(key).then(playReady);
     else playReady();
@@ -573,6 +579,8 @@ const CUE_DEF = Object.assign(Object.create(null), {
     },
   },
   // Relay lost: trip clack + turbine power-down sag + somber descending fifth.
+  // Two short calls from the existing service signal on the alarm bus.
+  underAttack: take('signal', 1, .8, 1.1, 11, .13, true),
   relayLost: {
     gap: 0.5, dur: 0.9, prio: 5,
     play(v, out, t, d) {
@@ -601,7 +609,7 @@ export function cue(name, { pan = 0, near = 1, muffle = 0, winter = 0, sprint = 
   if (name === 'wave') name = 'shutter';
   const def = CUE_DEF[name];
   if (!def || !ctx || ctx.state !== 'running' || sound.muted) return;
-  const isShutter = name === 'shutter', warning = name.endsWith('Wind');
+  const isShutter = name === 'shutter', warning = name.endsWith('Wind') || name === 'underAttack';
   const n = isShutter ? 1 : clamp(near, 0, 1, 1);
   if (n <= 0.01) return;
   const t = ctx.currentTime;

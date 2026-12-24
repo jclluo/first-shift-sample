@@ -76,7 +76,7 @@ export class Bot {
     const s = this.s, p = s.player, g = s.plans.reduce((a, q) => (!s.clean(q.x, q.y) || (a && Math.hypot(q.x - p.x, q.y - p.y) >= Math.hypot(a.x - p.x, a.y - p.y)) ? a : q), null);
     if (g && !s.inRange(g, 0.7)) this.walk(g.x + 0.5, g.y + 0.5, 2); return !!g;
   }
-  build(type, x, y, opt) { this.need(BUILD[type].cost); this.run(() => this.s.clean(this.s.player.x, this.s.player.y) && !this.s.player.dead, 60, () => this.walk(19.5, 38)); const w = this.s.cmdPlan(type, x, y, 0, opt); if (w) throw new Error(`build ${type}@${x},${y}: ${w}`); this.finish(); }
+  build(type, x, y, opt) { this.need(BUILD[type].cost); this.run(() => this.s.clean(this.s.player.x, this.s.player.y) && !this.s.player.dead, 60, () => this.walk(19.5, 38)); const w = this.s.cmdPlan(type, x, y, type==='unloader' ? this.s.outlet(x,y) : 0, opt); if (w) throw new Error(`build ${type}@${x},${y}: ${w}`); this.finish(); }
   belt(pts, len) { this.need({ iron: len + 5 }); lay(this.s, pts, 'belt', true); this.finish(); }
   route(a, b, len) { this.need({ iron: len + 10 }); const n = layRoute(this.s, ...a, ...b, 'belt', true); if (n < 0) throw new Error('no route ' + a + ' -> ' + b); this.finish(); return n; }
   hurt() { const s = this.s; let r = null, k = 0.7; for (const b of s.buildings.values()) { const v = b.hp / BUILD[b.type].hp; if (v < k && s.clean(b.x, b.y)) { k = v; r = b; } } return r; }

@@ -1,8 +1,10 @@
 # 春班 · FIRST SHIFT
 
-![春班 · SHIFT-01 在雪夜的维修站外，望向驶来的破冰列车](docs/cover.jpg)
-
 **[在线试玩 · Play](https://jclluo.github.io/first-shift-sample/)**　·　[产品简介 · PDF](docs/First-Shift-Product-Brief.pdf)　·　[设计文档 · GDD](docs/FIRST-SHIFT-GDD.md)　·　[本版更新与验收](docs/v043.md)
+
+[![播放《春班》预告片 · Watch the trailer](docs/pv-poster.jpg)](assets/video/first-shift-pv.mp4)
+
+**[观看预告片 · Trailer · 720p · 1:54](assets/video/first-shift-pv.mp4)**　·　[原版封面](docs/cover.jpg)
 
 **v0.4.3**　/　桌面浏览器　/　键盘与鼠标　/　简体中文　/　单人
 
@@ -51,6 +53,8 @@ Choose **快速体验** for a three-minute defense or **开始早班** for the f
 ## 离线运行 · Offline play
 
 下载仓库后，用 Chrome 或 Edge 打开 `dist/index.html` 即可离线玩。离线版与网页版使用各自的浏览器存档。
+
+离线拷贝时，把 `first-shift-pv.mp4` 和 HTML 放在同一目录。通关后先放交接实况，再放预告片。按 `Esc` 或空格直接看交接单，两段都能单独重看。视频缺失或浏览器无法解码时仍可结算。
 
 Open `dist/index.html` in Chrome or Edge. To rebuild or run tests, use Node.js 22+ with no npm packages to install.
 

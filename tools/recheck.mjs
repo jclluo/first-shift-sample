@@ -390,7 +390,11 @@ async function auditCore(htmlName) {
     for (const sp of shotPoints) {
       for (let w = 0; w < 220; w++) {
         const st = await b.js('({ at: parseFloat(document.getElementById("reportFilm")?.dataset?.at || "0"), handoffHidden: !!document.getElementById("handoff")?.hidden, skipHidden: !!document.getElementById("skipFilm")?.hidden, canvasHidden: !!document.getElementById("reportFilm")?.hidden })');
-        if (st.at >= sp.target || (sp.target >= 23.5 && st.skipHidden && !st.handoffHidden)) {
+        if (sp.target >= 23.5 && await b.js('document.querySelector("#endingTrailer")?.currentTime > 0')) {
+          await b.js('document.getElementById("skipFilm").click()');
+          continue;
+        }
+        if (sp.target >= 23.5 ? st.skipHidden && !st.handoffHidden : st.at >= sp.target) {
           timelineObs.push({ target: sp.target, ...st });
           await b.shot(join(SHOT_DIR, sp.name));
           break;

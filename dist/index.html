@@ -220,6 +220,7 @@ body.intro #left,body.intro #right,body.intro #top,body.intro #bl,body.intro #br
 #modal.end.cinema #sheet{width:100vw;height:100dvh;max-height:100dvh;background:none;display:grid;place-items:center;overflow:auto;padding:0;border:none}
 #modal.end.cinema #sheet>*{margin:0}
 #modal.end.cinema canvas{width:min(100vw,177.7778vh);height:auto;max-width:100%;display:block}
+#endingTrailer{display:block;width:100%;height:100dvh;object-fit:contain;background:#000}
 #modal.end.cinema [hidden]{display:none!important}
 #modal.end.cinema #skipFilm{position:fixed;right:2.6vw;top:3vh;z-index:2;background:#071721cc;padding:8px 15px;color:#e1f4fc;border-color:#bad7e165}
 #handoff{width:min(835px,93vw);padding:5vh 0;position:relative;margin:auto}
@@ -6982,7 +6983,7 @@ function lens(g,t,slow){
  g.restore();
 }
 // The media clock drives the images. Silent browsers can still finish and review the report.
-function startFilm(canvas,report,finished,slow){
+function startFilm(canvas,finished,slow){
  const draw=projector(canvas,slow), a=new Audio(SOUNDS.handover);
  let alive=true, frame, base=performance.now(), clock=0, silent=false, wall=base, last=0;
  const ready=preload();
@@ -6993,9 +6994,8 @@ function startFilm(canvas,report,finished,slow){
    if(!silent&&ms-wall>1600&&!a.ended){silent=true;base=ms-clock*1000;a.pause()}
    clock=silent?(ms-base)/1000:a.ended?23.5:a.currentTime;
    canvas.dataset.at=clock.toFixed(2);
-   if(clock>=23.5){report.hidden=false;report.classList.add('arrived');canvas.hidden=true}
-   else draw(clock);
    if(clock>=23.5){finished();return}
+   draw(clock);
    frame=requestAnimationFrame(tick)
  }
  ready.then(()=>{
@@ -7005,15 +7005,45 @@ function startFilm(canvas,report,finished,slow){
  });
  return ()=>{alive=false;cancelAnimationFrame(frame);a.pause();cinemaBus(true)}
 }
+// Allocate media only after the handover. Aborted play promises may settle after a replay.
+function startTrailer(video,finished){
+ let active=true, timer, last=-1;
+ const done=()=>{if(active)finished()};
+ const progress=()=>{
+   if(!active || video.currentTime===last)return;
+   last=video.currentTime;
+   clearTimeout(timer);
+   timer=setTimeout(done,10000);
+ };
+ cinemaBus(false);
+ video.playsInline=true;
+ video.muted=sound.muted;
+ video.volume=.78;
+ video.onended=video.onerror=done;
+ video.ontimeupdate=progress;
+ progress();
+ video.src='first-shift-pv.mp4';
+ video.play().catch(done);
+ return ()=>{
+   active=false;
+   clearTimeout(timer);
+   video.onended=video.onerror=video.ontimeupdate=null;
+   video.pause();
+   video.removeAttribute('src');
+   video.load();
+   video.remove();
+   cinemaBus(true);
+ };
+}
 function docket(data,stamp) {
  return '<article class="packet"><header>市政热网调度室　 /　 山谷扇区 <span>SFT—4016　　存根 01</span></header>'+
  '<h2>早班交接批注 · 第 4,016 天</h2><div class="results">'+[['解冻区域',data.sectors+' / 4'],['回收机芯',data.cores+' 枚'],['本班耗时',stamp]].map(([a,b])=>'<section>'+a+'<strong>'+b+'</strong></section>').join('')+'</div>'+
  '<p>这一片暖过来了。但气象站还没修好，冬管局的工单还有 2,317 张。春天已经在门外了——下个班次，往城里走。</p>'+
  '<div class="chop">交接完毕</div><small>正式版规划　 /　 广域建造与警戒防卫 · 凌汛湾空运网 · 1–4 人协作 · 破冰移动工厂列车<br>以上为后续内容预览，本次出勤可在山谷继续自由建厂。</small></article>'+
- '<nav><button data-act="close" class="pri">继续自由建厂</button><button data-act="replay">重看交接实况</button><button data-act="log">复制试玩记录 · 反馈</button><button data-act="menu">回到开场</button></nav>'
+ '<nav><button data-act="close" class="pri">继续自由建厂</button><button data-act="replay">重看交接实况</button><button data-act="trailer">观看预告片</button><button data-act="log">复制试玩记录 · 反馈</button><button data-act="menu">回到开场</button></nav>'
 }
 
-__m.handover={startFilm,docket};
+__m.handover={startFilm,startTrailer,docket};
 })();
 /* placement */(()=>{
 const { DX, DY }=__m.data;
@@ -7066,7 +7096,7 @@ function targetLinks(s, line) {
 __m.placement={hudRatio,cargoOffset,dragPath,targetLinks};
 })();
 /* ui */(()=>{
-const { startFilm, docket }=__m.handover;
+const { startFilm, startTrailer, docket }=__m.handover;
 // Rendering, input and HUD. Reads Sim state, writes only through Sim input / cmd* methods.
 const { DEV, ADMIN }=__m.flags;
 const { cargoOffset, hudRatio, dragPath, targetLinks }=__m.placement;
@@ -7495,6 +7525,7 @@ function doAct(a, v, w) {
     case 'drop': s.cmdDrop(v); break;
     case 'haul': haul(v); break;
     case 'replay': if(s.won) playFilm(); break;
+    case 'trailer': if(s.won && !filmStop) playTrailer(); break;
     case 'skipFilm': finishFilm(); break;
     case 'log': copyText(playLog()); break;
     // goods handled by hand on the selected belt or machine
@@ -7575,7 +7606,7 @@ function frame(ms) {
   for (const t of app.toasts) t.t -= rdt; app.toasts = app.toasts.filter(t => t.t > 0);
   if ((hudT -= rdt) <= 0 || hudDirty || p.reload>0) { hudT = 0.12; hudDirty = false; hud(); listen(halt, riding() && !app.paused && !app.modal); if (dbg) dbg.tick(); }
   // A short pause before the end screen, so that the last thaw or the last hit is seen.
-  if ((s.won || s.lost) && !app.endShown && !app.modal) { if (!app.endAt) app.endAt = now() + (s.won ? 3 : 1); if (now() > app.endAt) { app.endShown = true; if(s.won){if(keeps(s))save();playFilm()}else openEnd(); } }
+  if ((s.won || s.lost) && !app.endShown && !app.modal) { if (!app.endAt) app.endAt = now() + (s.won ? 3 : 1); if (now() > app.endAt) { app.endShown = true; if(s.won){if(keeps(s))save();playFilm(true)}else openEnd(); } }
   requestAnimationFrame(frame);
 }
 
@@ -8884,16 +8915,29 @@ function finishFilm(){
   filmStop();filmStop=null;
   $('skipFilm').hidden=true;$('reportFilm').hidden=true;
   if (dbg?.kind === 'film') { dbg.restore(); return; }
-  $('handoff').hidden=false;$('sheet').scrollTop=0;
+  $('handoff').hidden=false;$('handoff').classList.add('arrived');$('sheet').scrollTop=0;
 }
-function playFilm(){
+function playTrailer(){
+  filmStop?.();
+  $('reportFilm').hidden=true;
+  $('handoff').hidden=true;
+  $('skipFilm').hidden=false;
+  $('sheet').scrollTop=0;
+  const video=document.createElement('video');
+  video.id='endingTrailer';
+  video.setAttribute('aria-label','春班 · 预告片');
+  $('sheet').prepend(video);
+  filmStop=startTrailer(video,finishFilm);
+}
+function playFilm(withTrailer=false){
   if(filmStop)finishFilm();
   // The previous screening changed hidden attributes while the sheet markup stayed cached.
   cache.delete($('sheet'));
   const s=app.sim, data=s.stats.handover||{sectors:s.claimedCount(),cores:(s.stats.manual.core||0)+(s.stats.auto.core||0),elapsed:s.metrics.first.win??s.played()};
   show('end','<canvas id="reportFilm" width="1600" height="900"></canvas><button id="skipFilm" data-act="skipFilm">跳过　Esc</button><div id="handoff" hidden>'+docket(data,clock(data.elapsed))+'</div>');
   $('modal').classList.add('cinema');$('sheet').scrollTop=0;
-  filmStop=startFilm($('reportFilm'),$('handoff'),finishFilm,calm.matches);
+  if(dbg?.snapshot) $('handoff').querySelector('[data-act=trailer]').remove();
+  filmStop=startFilm($('reportFilm'),withTrailer ? playTrailer : finishFilm,calm.matches);
 }
 function openEnd() {
   const s = app.sim, m = s.metrics, E = COPY.ending, avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;

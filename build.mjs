@@ -1,5 +1,5 @@
-// Bundles src/ into one self-contained HTML file: node build.mjs [--release | --admin | --pages]
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+// Bundles the game as HTML with a separately loaded ending trailer.
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Script } from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -58,3 +58,7 @@ if (admin) {
   writeFileSync(join(root, 'dist', 'index.html'), html);
   console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB`);
 }
+const trailer = join(root, 'assets', 'video/first-shift-pv.mp4');
+const destination = join(root, admin || (release && !pages) ? 'output' : 'dist', 'first-shift-pv.mp4');
+if (existsSync(trailer)) copyFileSync(trailer, destination);
+else console.warn('Ending trailer missing. The game can still show the handover docket.');

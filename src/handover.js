@@ -166,7 +166,7 @@ function lens(g,t,slow){
  g.restore();
 }
 // The media clock drives the images. Silent browsers can still finish and review the report.
-export function startFilm(canvas,report,finished,slow){
+export function startFilm(canvas,finished,slow){
  const draw=projector(canvas,slow), a=new Audio(SOUNDS.handover);
  let alive=true, frame, base=performance.now(), clock=0, silent=false, wall=base, last=0;
  const ready=preload();
@@ -177,9 +177,8 @@ export function startFilm(canvas,report,finished,slow){
    if(!silent&&ms-wall>1600&&!a.ended){silent=true;base=ms-clock*1000;a.pause()}
    clock=silent?(ms-base)/1000:a.ended?23.5:a.currentTime;
    canvas.dataset.at=clock.toFixed(2);
-   if(clock>=23.5){report.hidden=false;report.classList.add('arrived');canvas.hidden=true}
-   else draw(clock);
    if(clock>=23.5){finished();return}
+   draw(clock);
    frame=requestAnimationFrame(tick)
  }
  ready.then(()=>{
@@ -189,10 +188,40 @@ export function startFilm(canvas,report,finished,slow){
  });
  return ()=>{alive=false;cancelAnimationFrame(frame);a.pause();cinemaBus(true)}
 }
+// Allocate media only after the handover. Aborted play promises may settle after a replay.
+export function startTrailer(video,finished){
+ let active=true, timer, last=-1;
+ const done=()=>{if(active)finished()};
+ const progress=()=>{
+   if(!active || video.currentTime===last)return;
+   last=video.currentTime;
+   clearTimeout(timer);
+   timer=setTimeout(done,10000);
+ };
+ cinemaBus(false);
+ video.playsInline=true;
+ video.muted=sound.muted;
+ video.volume=.78;
+ video.onended=video.onerror=done;
+ video.ontimeupdate=progress;
+ progress();
+ video.src='first-shift-pv.mp4';
+ video.play().catch(done);
+ return ()=>{
+   active=false;
+   clearTimeout(timer);
+   video.onended=video.onerror=video.ontimeupdate=null;
+   video.pause();
+   video.removeAttribute('src');
+   video.load();
+   video.remove();
+   cinemaBus(true);
+ };
+}
 export function docket(data,stamp) {
  return '<article class="packet"><header>市政热网调度室　 /　 山谷扇区 <span>SFT—4016　　存根 01</span></header>'+
  '<h2>早班交接批注 · 第 4,016 天</h2><div class="results">'+[['解冻区域',data.sectors+' / 4'],['回收机芯',data.cores+' 枚'],['本班耗时',stamp]].map(([a,b])=>'<section>'+a+'<strong>'+b+'</strong></section>').join('')+'</div>'+
  '<p>这一片暖过来了。但气象站还没修好，冬管局的工单还有 2,317 张。春天已经在门外了——下个班次，往城里走。</p>'+
  '<div class="chop">交接完毕</div><small>正式版规划　 /　 广域建造与警戒防卫 · 凌汛湾空运网 · 1–4 人协作 · 破冰移动工厂列车<br>以上为后续内容预览，本次出勤可在山谷继续自由建厂。</small></article>'+
- '<nav><button data-act="close" class="pri">继续自由建厂</button><button data-act="replay">重看交接实况</button><button data-act="log">复制试玩记录 · 反馈</button><button data-act="menu">回到开场</button></nav>'
+ '<nav><button data-act="close" class="pri">继续自由建厂</button><button data-act="replay">重看交接实况</button><button data-act="trailer">观看预告片</button><button data-act="log">复制试玩记录 · 反馈</button><button data-act="menu">回到开场</button></nav>'
 }

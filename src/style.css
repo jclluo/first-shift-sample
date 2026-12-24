@@ -214,6 +214,7 @@ body.intro #left,body.intro #right,body.intro #top,body.intro #bl,body.intro #br
 #modal.end.cinema #sheet{width:100vw;height:100dvh;max-height:100dvh;background:none;display:grid;place-items:center;overflow:auto;padding:0;border:none}
 #modal.end.cinema #sheet>*{margin:0}
 #modal.end.cinema canvas{width:min(100vw,177.7778vh);height:auto;max-width:100%;display:block}
+#endingTrailer{display:block;width:100%;height:100dvh;object-fit:contain;background:#000}
 #modal.end.cinema [hidden]{display:none!important}
 #modal.end.cinema #skipFilm{position:fixed;right:2.6vw;top:3vh;z-index:2;background:#071721cc;padding:8px 15px;color:#e1f4fc;border-color:#bad7e165}
 #handoff{width:min(835px,93vw);padding:5vh 0;position:relative;margin:auto}

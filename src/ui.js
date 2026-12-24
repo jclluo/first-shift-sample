@@ -1,4 +1,4 @@
-import { startFilm, docket } from './handover.js';
+import { startFilm, startTrailer, docket } from './handover.js';
 // Rendering, input and HUD. Reads Sim state, writes only through Sim input / cmd* methods.
 import { DEV, ADMIN } from './flags.js';
 import { cargoOffset, hudRatio, dragPath, targetLinks } from './placement.js';
@@ -427,6 +427,7 @@ function doAct(a, v, w) {
     case 'drop': s.cmdDrop(v); break;
     case 'haul': haul(v); break;
     case 'replay': if(s.won) playFilm(); break;
+    case 'trailer': if(s.won && !filmStop) playTrailer(); break;
     case 'skipFilm': finishFilm(); break;
     case 'log': copyText(playLog()); break;
     // goods handled by hand on the selected belt or machine
@@ -507,7 +508,7 @@ function frame(ms) {
   for (const t of app.toasts) t.t -= rdt; app.toasts = app.toasts.filter(t => t.t > 0);
   if ((hudT -= rdt) <= 0 || hudDirty || p.reload>0) { hudT = 0.12; hudDirty = false; hud(); listen(halt, riding() && !app.paused && !app.modal); if (dbg) dbg.tick(); }
   // A short pause before the end screen, so that the last thaw or the last hit is seen.
-  if ((s.won || s.lost) && !app.endShown && !app.modal) { if (!app.endAt) app.endAt = now() + (s.won ? 3 : 1); if (now() > app.endAt) { app.endShown = true; if(s.won){if(keeps(s))save();playFilm()}else openEnd(); } }
+  if ((s.won || s.lost) && !app.endShown && !app.modal) { if (!app.endAt) app.endAt = now() + (s.won ? 3 : 1); if (now() > app.endAt) { app.endShown = true; if(s.won){if(keeps(s))save();playFilm(true)}else openEnd(); } }
   requestAnimationFrame(frame);
 }
 
@@ -1816,16 +1817,29 @@ function finishFilm(){
   filmStop();filmStop=null;
   $('skipFilm').hidden=true;$('reportFilm').hidden=true;
   if (dbg?.kind === 'film') { dbg.restore(); return; }
-  $('handoff').hidden=false;$('sheet').scrollTop=0;
+  $('handoff').hidden=false;$('handoff').classList.add('arrived');$('sheet').scrollTop=0;
 }
-function playFilm(){
+function playTrailer(){
+  filmStop?.();
+  $('reportFilm').hidden=true;
+  $('handoff').hidden=true;
+  $('skipFilm').hidden=false;
+  $('sheet').scrollTop=0;
+  const video=document.createElement('video');
+  video.id='endingTrailer';
+  video.setAttribute('aria-label','春班 · 预告片');
+  $('sheet').prepend(video);
+  filmStop=startTrailer(video,finishFilm);
+}
+function playFilm(withTrailer=false){
   if(filmStop)finishFilm();
   // The previous screening changed hidden attributes while the sheet markup stayed cached.
   cache.delete($('sheet'));
   const s=app.sim, data=s.stats.handover||{sectors:s.claimedCount(),cores:(s.stats.manual.core||0)+(s.stats.auto.core||0),elapsed:s.metrics.first.win??s.played()};
   show('end','<canvas id="reportFilm" width="1600" height="900"></canvas><button id="skipFilm" data-act="skipFilm">跳过　Esc</button><div id="handoff" hidden>'+docket(data,clock(data.elapsed))+'</div>');
   $('modal').classList.add('cinema');$('sheet').scrollTop=0;
-  filmStop=startFilm($('reportFilm'),$('handoff'),finishFilm,calm.matches);
+  if(dbg?.snapshot) $('handoff').querySelector('[data-act=trailer]').remove();
+  filmStop=startFilm($('reportFilm'),withTrailer ? playTrailer : finishFilm,calm.matches);
 }
 function openEnd() {
   const s = app.sim, m = s.metrics, E = COPY.ending, avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
